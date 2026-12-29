@@ -51,8 +51,8 @@ no local mock result is a Vercel/PostgreSQL/provider production claim.
 
 | Category | Actual result |
 | --- | --- |
-| Full Python regression | **106 passed / 1 skipped**, 116.80s |
-| Added hosted/matching targeted tests | 27 hosted/matching cases included in the passing full suite |
+| Full Python regression | **107 passed / 1 skipped**, 95.73s including final privacy regression |
+| Added hosted/matching targeted tests | 28 hosted/matching cases included in the passing full suite |
 | Ruff lint / format | Passed; 72 Python files formatted |
 | mypy | Passed, 30 source files |
 | pip check / constrained deployment package dry-run | Passed; package 0.4.0 resolves without dependency conflicts |
@@ -64,7 +64,7 @@ no local mock result is a Vercel/PostgreSQL/provider production claim.
 | Runtime npm audit | 0 vulnerabilities |
 | OpenAPI/client | API 0.4.0, 31 paths; OpenAPI and generated client regeneration both unchanged=true |
 | Initial source/history secret scan | 150 tracked files / 149 history blobs; 0 findings; .env unchanged=true |
-| Staged final publication scan | 169 tracked/index files, 149 history blobs, 537 built files: 0 findings; .env unchanged=true |
+| Initial publication staged scan | 169 tracked/index files, 149 history blobs, 537 built files: 0 findings; .env unchanged=true |
 
 Backend coverage includes domain gates/matching, missing/contradictory policy,
 assignment/claim/exact draft PRs, schema/citation/model failures, budgets, SQLite
@@ -161,3 +161,20 @@ Owner next step: return with this report for explicitly authorized creation of t
 two Vercel projects/free DB, actual origin/secrets/migration setup, then real URL and
 GitHub App registration. See [exact startup](frontend-setup.md) and
 [deployment variables/order](vercel-deployment.md). That step is not started here.
+
+
+## Observed remote CI and final privacy fix
+
+The initial published implementation commit e65117321d8c28f2424680cd24a12507ff301212
+passed all four GitHub Actions jobs: Python 3.12, Python 3.14, real PostgreSQL 17
+integration, and Linux frontend/production Chromium including contract consistency.
+[Observed run](https://github.com/dansonofbass/oss-contribution-agent/actions/runs/52607477741).
+This is real CI execution, not a local PostgreSQL claim or a Vercel deployment.
+
+A final security review removed free-form profile skill/framework strings from
+optional model context. Only selected public evidence, public gate IDs and numeric
+observed fit coverage are sent. A regression fixture asserts private profile notes
+never enter model context; no live provider call is made. The PostgreSQL integration
+fixture also now covers real session resolution, encrypted vault, fenced lease/
+checkpoint and reopened-adapter tenant isolation. Its final CI outcome and exact
+security-fix commit SHA are reported in the final handoff after publication.

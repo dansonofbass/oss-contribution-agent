@@ -37,6 +37,72 @@ def test_query_plan_uses_actual_tooling_domain_and_task_preferences():
     assert all(term in text for term in ["fastapi", "payments", "tests"])
 
 
+def test_optional_ai_never_receives_free_form_profile_context(tmp_path, monkeypatch):
+    import asyncio
+    import json
+    from types import SimpleNamespace
+
+    import httpx
+    from oss_agent.adapters.journal import Journal
+    from oss_agent.config import Settings
+    from oss_agent.credentials import MemoryCredentialStore
+    from oss_agent.investigation import Source, Stage
+    from oss_agent.routing import FreeRouter
+    from oss_agent.workflow import InvestigationEngine
+
+    profile = Profile(
+        request="fixture", skills=["private profile note"], frameworks=["private framework note"]
+    )
+    request = RunInput(profile=profile, use_ai=True, public_data_consent=True)
+    journal = Journal(tmp_path / "privacy.db")
+    run = journal.create_run("a", request)
+    journal.next_run("a")
+    seen = []
+
+    async def advisory(self, run_id, body, evidence, context):
+        assert "private profile" not in json.dumps(context)
+        assert "private framework" not in json.dumps(context)
+        assert "skills" not in context and "frameworks" not in context
+        seen.append(context)
+        return {"status": "skipped", "reason": "offline privacy fixture"}
+
+    monkeypatch.setattr(FreeRouter, "analyze", advisory)
+    a = assessment()
+    a.evidence_ids = ["e1"]
+    source = Source(
+        id="e1",
+        source_url=a.url,
+        fetched_at="2026-01-01",
+        checked_at="2026-01-01",
+        kind="issue",
+        coverage="complete",
+        excerpt="Public fixture",
+    )
+    state = {"assessments": [a.model_dump()], "caveats": []}
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda req: pytest.fail("No network expected"))
+        ) as client:
+            engine = InvestigationEngine(
+                client,
+                journal,
+                MemoryCredentialStore(),
+                Settings(
+                    _env_file=None,
+                    database_path=tmp_path / "privacy.db",
+                    allow_online_public_code=True,
+                ),
+                "a",
+            )
+            await engine.step(
+                Stage.OPTIONAL_LLM, state, request, SimpleNamespace(sources={"e1": source}), run
+            )
+
+    asyncio.run(scenario())
+    assert seen and state["assessments"][0]["gate"] == "NEEDS_REVIEW"
+
+
 def test_typed_advisory_rejects_fabricated_citations_and_sanitizes_queries():
     from oss_agent.tasks import AdvisoryTask, TaskKind, validate_advisory
 

@@ -680,8 +680,9 @@ class InvestigationEngine:
                     request,
                     selected,
                     {
-                        "skills": profile.skills,
-                        "frameworks": profile.frameworks,
+                        "observed_fit_coverage": [
+                            a.get("fit_coverage", 0) for a in state["assessments"][:3]
+                        ],
                         "gates": [
                             {"issue_id": a["issue_id"], "gate": a["gate"]}
                             for a in state["assessments"][:3]

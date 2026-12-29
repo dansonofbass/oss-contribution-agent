@@ -199,3 +199,9 @@ Required before public production use: actual DB migration/restore test, observe
 PostgreSQL CI, actual Vercel build and cross-invocation smoke, account free-tier
 confirmation, new keys, explicit real model tests and later GitHub App registration.
 No production security certification or indefinitely-free hosting guarantee is made.
+
+
+Implementation CI update: the first published source commit passed the real
+PostgreSQL 17 migration/journal integration and both Linux Python versions, plus
+frontend/Chromium. See final-verification.md for the observed run. Local Docker is
+still unavailable; actual Vercel/provider/App smoke remains a separate owner step.

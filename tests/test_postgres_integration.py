@@ -44,6 +44,48 @@ def test_real_postgres_migration_and_journal():
         usage = journal.reserve_llm("a", run, "synthetic:free", 100, 1)
         journal.finish_llm(usage, {"cost": 0}, "invalid_output")
         assert journal.usage("a", run)[0]["status"] == "invalid_output"
+        # Exercise hosted state against REAL PostgreSQL too, not only SQLite simulation.
+        from cryptography.fernet import Fernet
+        from oss_agent.config import Settings
+        from oss_agent.domain import ProviderName
+        from oss_agent.hosted import EncryptedCredentialStore, HostedState, active_lease
+        from pydantic import SecretStr
+
+        config = Settings(
+            _env_file=None,
+            fieldwork_mode="hosted",
+            database_url=isolated,
+            app_base_url="https://fixture.example",
+            fieldwork_bridge_secret="synthetic-bridge-" + "b" * 32,
+            session_secret="synthetic-session-" + "s" * 32,
+            credential_encryption_key=Fernet.generate_key().decode(),
+        )
+        state = HostedState(journal, config)
+        session, owner = state.session()
+        vault = EncryptedCredentialStore(state)
+        vault.set(owner, ProviderName.GITHUB, SecretStr("synthetic-read-key"))
+        other = journal.create_run(owner, RunInput(profile=Profile(request="hosted PG fixture")))
+        lease = state.lease(owner, other, "synthetic-step-key-0001")
+        assert lease
+        fence = active_lease.set((other, owner, lease))
+        try:
+            journal.charge_request(owner, other, 10)
+            journal.checkpoint(owner, other, 0, {"resumable": True}, "VALIDATE", [])
+        finally:
+            active_lease.reset(fence)
+        state.release(owner, other, lease)
+        restarted = PostgresJournal(isolated)
+        resumed = HostedState(restarted, config)
+        assert resumed.resolve(session) == owner
+        assert restarted.run(owner, other)["stage"] == 1
+        assert restarted.run("different-tenant", other) is None
+        assert (
+            EncryptedCredentialStore(resumed).get(owner, ProviderName.GITHUB).get_secret_value()
+            == "synthetic-read-key"
+        )
+        state.logout(session, owner)
+        assert state.resolve(session) is None
+        assert vault.get(owner, ProviderName.GITHUB) is None
     finally:
         with psycopg.connect(url) as db:
             db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
