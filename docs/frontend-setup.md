@@ -1,3 +1,11 @@
+# Fieldwork 0.4 setup update
+
+Exact local startup commands below remain valid. Current product scope and safe
+Model Lab commands are in [README](../README.md); hosted setup is a separate explicit
+future action in [vercel-deployment.md](vercel-deployment.md). Root .env is preserved;
+GitHub App stays disabled/empty; this task uses no existing key for live calls.
+The following Milestone 3 section is historical setup context, not the final scope.
+
 # Milestone 3 local startup and verification
 
 Verified environment: Windows PowerShell, Python 3.14.7, Node 24.18.0, npm 11.16.0.

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "./api";
+import { api, request } from "./api";
 import { parseEvent, terminalStatuses, type ProgressEvent } from "./types";
 
 export function useLiveRun(runId: string | undefined) {
@@ -10,6 +10,11 @@ export function useLiveRun(runId: string | undefined) {
   const [attempt, setAttempt] = useState(0);
   const [connection, setConnection] = useState("connecting");
   const cursors = useRef(new Map<string, number>());
+  const runtime = useQuery({
+    queryKey: ["runtime"],
+    queryFn: () => request<{ mode: string }>("runtime"),
+    retry: false,
+  });
   const run = useQuery({
     queryKey: ["run", runId],
     queryFn: () => api.run(runId!),
@@ -33,6 +38,45 @@ export function useLiveRun(runId: string | undefined) {
   });
   useEffect(() => {
     if (!runId || !enabled) return;
+    if (runtime.isPending) return;
+    if (runtime.data?.mode === "hosted") {
+      let disposed = false;
+      let timer: ReturnType<typeof setTimeout>;
+      const controller = new AbortController();
+      async function poll() {
+        try {
+          const current = await api.run(runId!);
+          if (disposed) return;
+          query.setQueryData(["run", runId], current);
+          const log = await request<ProgressEvent[]>(
+            `runs/${runId}/event-log`,
+            { signal: controller.signal },
+          );
+          if (disposed) return;
+          query.setQueryData(["events", runId], log);
+          if (terminalStatuses.has(current.status)) {
+            setConnection("stopped");
+            void query.invalidateQueries({ queryKey: ["runs"] });
+            return;
+          }
+          setConnection("polling · advances while this page is open");
+          await request(`runs/${runId}/advance`, {
+            method: "POST",
+            headers: { "Idempotency-Key": crypto.randomUUID() },
+            signal: controller.signal,
+          });
+        } catch {
+          if (!disposed) setConnection("reconnecting · polling");
+        }
+        if (!disposed) timer = setTimeout(() => void poll(), 3500);
+      }
+      void poll();
+      return () => {
+        disposed = true;
+        clearTimeout(timer);
+        controller.abort();
+      };
+    }
     let disposed = false;
     const cachedEvents =
       query.getQueryData<ProgressEvent[]>(["events", runId]) ?? [];
@@ -86,7 +130,7 @@ export function useLiveRun(runId: string | undefined) {
       disposed = true;
       source.close();
     };
-  }, [runId, enabled, attempt, query]);
+  }, [runId, enabled, attempt, query, runtime.data?.mode, runtime.isPending]);
   const reconnect = useCallback(() => {
     setEnabled(true);
     setAttempt((value) => value + 1);

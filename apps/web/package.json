@@ -1,6 +1,6 @@
 {
   "name": "oss-agent-web",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "generate:api": "openapi-typescript ../../docs/openapi.json -o src/lib/generated/api.ts --properties-required-by-default"
+    "generate:api": "openapi-typescript ../../docs/openapi.json -o src/lib/generated/api.ts --properties-required-by-default && prettier --write src/lib/generated/api.ts"
   },
   "dependencies": {
     "@radix-ui/react-tabs": "1.2.8",

@@ -1,33 +1,39 @@
-# Milestone 3 visual inspection
+# Final Fieldwork visual inspection
 
-34 actual Chromium PNGs captured locally on 29 December 2026. `live-*` images
-show the persisted public GitHub investigation. `fixture-*` deliberately uses
-synthetic data through isolated FastAPI/SQLite. Capture does not imply every image
-was manually inspected; representative final images reviewed include:
+27 sanitized Chromium fixture PNGs are published for Fieldwork 0.4. They exercise
+real isolated FastAPI/SQLite plus production Next.js, with explicitly SYNTHETIC
+GitHub/model transports, never personal keys. Eight historical real-report images
+remain locally only; no live investigation was run for this implementation task.
 
-| Width | Inspected screens | Findings |
+Representative actual screenshots inspected at all requested widths:
+
+| Width | Screens reviewed | Finding |
 | --- | --- | --- |
-| 1440 | Real workspace, dark fixture inspector, loading/empty/offline, community, history comparison | Stable list/detail hierarchy; sample denominators visible; no clipping |
-| 1024 | Real inspector, fixture workspace and dark connections | Responsive transition; controls remain usable |
-| 390 | Real inspector, dark fixture inspector | Full-width detail, policy wrapping, tabs/back fit |
-| 360 | Real workspace, fixture profile and full dark connections | Navigation/forms/consent fit without horizontal overflow |
+| 1440 | Light inspector, dark inspector, community/policy/evidence, Model Lab | Original compact inventory/detail hierarchy; evidence and actual sample denominators; no fake availability |
+| 1024 | Explore results and dark Settings | Direct source actions and readable wrapping; no page horizontal overflow |
+| 390 | Dark issue inspector | Mobile back/list flow, four tabs, blockers and provisional coverage fit |
+| 360 | Full profile and full dark Settings | Four-item navigation, form constraints/consent, deferred App and Model Lab remain usable |
 
-Review corrected text sizing, underlined inline links, mobile focus return,
-skip-link visibility and provider-loading capture timing. Final offline instructions
-now refer to the configured API origin. Keyboard/overflow/axe assertions ran at all
-four widths. No manual screen-reader certification or physical-device test.
+Corrections after inspection: small fit annotation size, excluded-gate spacing,
+legacy duplicate score removal, raw underscore factor labels, optional proficiency
+without an invented level, mobile focus, and accurate offline origin instructions.
+Advanced evidence/event logs are collapsed by default; desktop inspector intentionally
+scrolls internally. Targeted axe/keyboard/overflow checks passed at all widths.
+Capture does not mean every image was manually inspected; no physical device,
+manual screen-reader or Safari/Firefox certification was performed.
 
-- [Actual workspace 1440](live-workspace-light-1440.png)
-- [Actual inspector 1024](live-inspector-light-1024.png)
-- [Actual inspector 390](live-inspector-light-390.png)
-- [Actual workspace 360](live-workspace-light-360.png)
-- [Dark inspector 1440](fixture-inspector-dark-1440.png)
-- [Dark connections 360](fixture-settings-dark-360.png)
+- [Explore 1024](fixture-workspace-light-1024.png)
+- [Inspector 1440](fixture-inspector-light-1440.png)
+- [Dark inspector 390](fixture-inspector-dark-390.png)
 - [Profile 360](fixture-profile-light-360.png)
-- [Community](fixture-community-light-1440.png), [policy](fixture-policy-light-1440.png), [evidence](fixture-evidence-light-1440.png)
+- [Dark Settings 360](fixture-settings-dark-360.png)
+- [Synthetic Model Lab 1440](final-model-lab-1440.png)
+- [Evidence](fixture-evidence-light-1440.png), [policy](fixture-policy-light-1440.png), [community](fixture-community-light-1440.png)
 - [History comparison](fixture-history-comparison-1440.png)
 - [Loading](fixture-loading-light-1440.png), [empty](fixture-empty-light-1440.png), [offline](fixture-offline-light-1440.png)
 
-Regenerate fixtures with `npm.cmd run test:e2e`; persisted-report images with
-`node scripts/visual-live.mjs` from apps/web. The latter reads the existing report
-and creates neither a new investigation nor inference.
+Reproduce from apps/web: npm.cmd run build, then npm.cmd run test:e2e. Browser
+binaries belong under repository-root .playwright in the tested Windows setup.
+These tests start isolated API 8001/web 3000, reject occupied ports, and stop only
+owned processes. They do not make real GitHub/model outbound calls. See final
+verification and deployment guide for local vs simulated vs unexecuted boundaries.

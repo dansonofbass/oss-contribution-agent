@@ -4,6 +4,7 @@ import hashlib
 import json
 import sqlite3
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,22 @@ def now() -> str:
 
 
 class Journal(Store):
+    budget_guard: Callable[[str, str], None] | None = None
+
+    def validate_fence(self, db: Any) -> None:
+        from oss_agent.hosted import active_lease
+
+        lease = active_lease.get()
+        if lease is None:
+            return
+        run_id, owner, token = lease
+        row = db.execute(
+            "SELECT body,expires FROM hosted_records WHERE kind='lease' AND key=? AND owner=?",
+            (run_id, owner),
+        ).fetchone()
+        if not row or row[1] <= time.time() or json.loads(row[0]).get("token") != token:
+            raise AdapterError("checkpoint_interrupted")
+
     def __init__(self, path: Path) -> None:
         super().__init__(path)
         with self.connect() as db:
@@ -126,6 +143,7 @@ class Journal(Store):
     ) -> None:
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            self.validate_fence(db)
             status = "completed" if report else "running"
             updated = db.execute(
                 "UPDATE runs SET stage=stage+1,checkpoint=?,report=?,status=?,updated=? WHERE owner=? AND id=? AND stage=? AND status='running' AND cancel=0 AND pause=0",
@@ -216,7 +234,10 @@ class Journal(Store):
                 self._event(db, run_id, "CONTROL", status, error)
 
     def charge_request(self, owner: str, run_id: str, budget: int) -> None:
+        if self.budget_guard:
+            self.budget_guard("github", owner)
         with self.connect() as db:
+            self.validate_fence(db)
             changed = db.execute(
                 "UPDATE runs SET requests=requests+1 WHERE owner=? AND id=? AND requests<? AND status='running' AND cancel=0 AND pause=0",
                 (owner, run_id, budget),
@@ -317,6 +338,8 @@ class Journal(Store):
     def reserve_llm(
         self, owner: str, run_id: str, model: str, estimated: int, max_calls: int
     ) -> int:
+        if self.budget_guard:
+            self.budget_guard("llm", owner)
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             current = time.time()

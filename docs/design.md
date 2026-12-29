@@ -87,3 +87,22 @@ tabs wrapper and functional Lucide icons. Secrets stay server-side; independent 
 share a query cache. Lint, typecheck, keyboard/error/persistence flows and actual
 screenshots at 1440/1024/390/360px were verified in Milestone 3. See the verification
 report and screenshot inspection index for actual results, scope and limitations.
+
+
+## Fieldwork final product refinement (0.4)
+
+Navigation is Explore, Profile, Saved, Settings; history is a contextual top-bar
+link. Original paper/ink/forest colors, system typography, semantic icons and clear
+borders remain. More compact headings, direct GitHub issue/repository links,
+concise problem/fit/checked-time metadata, provisional score coverage and effort
+confidence prioritize real developer decisions. All-blocked reports say no passing
+shortlist. Profile offers normalized tags/proficiency/task/time preferences without
+PDF or identity fields. Settings explicitly shows GitHub App not configured and
+three independent Model Lab cases, each requiring new confirmation. There is no
+fake demo data in production or implied provider/hosting readiness.
+
+Skills actually used: vercel:react-best-practices, verification, env-vars and
+routing-middleware (read before nonce proxy). No dedicated frontend-design,
+anti-AI-slop, Next.js, accessibility or Playwright skill was installed. Next's bundled
+route/cookies/CSP/proxy guides were read. Product anti-slop/accessibility criteria,
+React checks, targeted axe and real production Chromium screenshots governed QA.

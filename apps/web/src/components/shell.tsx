@@ -6,7 +6,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Bookmark,
   Compass,
-  History,
   KeyRound,
   Moon,
   Search,
@@ -17,11 +16,10 @@ import {
 import { api } from "@/lib/api";
 
 const links = [
-  { href: "/", title: "Discovery", icon: Search },
+  { href: "/", title: "Explore", icon: Search },
   { href: "/profile", title: "Profile", icon: UserRound },
-  { href: "/history", title: "History", icon: History },
   { href: "/saved", title: "Saved", icon: Bookmark },
-  { href: "/settings", title: "Connections", icon: KeyRound },
+  { href: "/settings", title: "Settings", icon: KeyRound },
 ];
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -64,7 +62,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="local-note">
             <ShieldCheck size={16} aria-hidden="true" />
             <div>
-              Local installation<small>GitHub writes disabled</small>
+              Read-only workspace<small>GitHub writes disabled</small>
             </div>
           </div>
           <div className="sidebar-controls">
@@ -96,6 +94,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div className="main-shell">
         <header className="topbar">
           <span className="topbar-label">CONTRIBUTION INTELLIGENCE</span>
+          <Link href="/history" className="text-button">
+            Search history
+          </Link>
           <span className="topbar-right">
             Public evidence <span aria-hidden="true">/</span> Human decisions
           </span>

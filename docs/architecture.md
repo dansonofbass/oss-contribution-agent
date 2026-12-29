@@ -1,3 +1,19 @@
+# Current architecture
+
+Fieldwork 0.4 retains the modular monolith and two runtime surfaces. Local mode is
+SQLite/one worker/SSE; hosted preparation is PostgreSQL/opaque guest sessions/
+encrypted TTL BYOK/request-driven bounded advance. Domain matching/gates remain
+deterministic and provider-independent. Explicit typed advisory tasks are optional;
+OpenAPI generates the frontend contract. No repository execution or runtime writes.
+
+See [ADR 0004](adr/0004-hosted-read-only-fieldwork.md) for actual dependency and
+sequence diagrams, [scoring](scoring-and-evaluation.md) and
+[deployment runbook](vercel-deployment.md). Older local-only sections below describe
+prior milestones; hosted preparation now supersedes their deferral, while actual
+cloud deployment/integration remains pending.
+
+## Historical implementation details
+
 # Architecture
 
 ## Current Milestone 3 frontend

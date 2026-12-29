@@ -6,9 +6,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, ChevronDown, Save, SlidersHorizontal } from "lucide-react";
 import { api } from "@/lib/api";
 import { defaultProfile, type Profile, type RunInput } from "@/lib/types";
+import { TagInput } from "./tag-input";
 import { ErrorNotice } from "./ui";
 
 const commaFields = [
+  ["task_types", "Preferred task types", "bug fix, tests, docs"],
   ["skills", "Skills", "Python, TypeScript, React"],
   ["frameworks", "Frameworks", "Node.js, FastAPI"],
   ["languages", "Languages", "Python, TypeScript"],
@@ -37,7 +39,7 @@ export function ProfileForm({ expanded = false }: { expanded?: boolean }) {
     ),
   );
   const [budget, setBudget] = useState(160);
-  const [candidateLimit, setCandidateLimit] = useState(3);
+  const [candidateLimit, setCandidateLimit] = useState(10);
   const [sampleSize, setSampleSize] = useState(3);
   const [useAI, setUseAI] = useState(false);
   const [notice, setNotice] = useState("");
@@ -72,6 +74,7 @@ export function ProfileForm({ expanded = false }: { expanded?: boolean }) {
     event.preventDefault();
     setNotice("");
     const body: RunInput = {
+      recheck_number: null,
       profile: materialize(),
       request_budget: budget,
       candidate_limit: candidateLimit,
@@ -84,6 +87,7 @@ export function ProfileForm({ expanded = false }: { expanded?: boolean }) {
       model,
       max_llm_calls: 2,
       weights: [35, 25, 25, 15],
+      fit_weights: [25, 25, 20, 15, 15],
     };
     start.mutate(body);
   }
@@ -173,19 +177,87 @@ export function ProfileForm({ expanded = false }: { expanded?: boolean }) {
               {commaFields.map(([key, label, placeholder]) => (
                 <label key={key}>
                   {label}
-                  <input
+                  <TagInput
                     value={fields[key]}
                     placeholder={placeholder}
-                    maxLength={2400}
-                    onChange={(event) =>
-                      setFields((current) => ({
-                        ...current,
-                        [key]: event.target.value,
-                      }))
+                    onChange={(value) =>
+                      setFields((current) => ({ ...current, [key]: value }))
                     }
                   />
                 </label>
               ))}
+              <label>
+                Years of experience - optional
+                <input
+                  type="number"
+                  min={0}
+                  max={60}
+                  value={profile.years_experience ?? ""}
+                  onChange={(e) =>
+                    update(
+                      "years_experience",
+                      e.target.value ? Number(e.target.value) : null,
+                    )
+                  }
+                />
+              </label>
+              <label>
+                Time budget in hours - optional
+                <input
+                  type="number"
+                  min={1}
+                  max={200}
+                  value={profile.time_budget_hours ?? ""}
+                  onChange={(e) =>
+                    update(
+                      "time_budget_hours",
+                      e.target.value ? Number(e.target.value) : null,
+                    )
+                  }
+                />
+              </label>
+              <label>
+                AI contribution preference
+                <select
+                  value={profile.ai_policy_preference}
+                  onChange={(e) =>
+                    update(
+                      "ai_policy_preference",
+                      e.target.value as Profile["ai_policy_preference"],
+                    )
+                  }
+                >
+                  <option value="review">Review repository policy</option>
+                  <option value="manual">Manual contribution</option>
+                  <option value="allowed_only">
+                    Require explicit AI permission
+                  </option>
+                </select>
+              </label>
+              {split(fields.languages)
+                .slice(0, 10)
+                .map((language) => (
+                  <label key={language}>
+                    {language} proficiency
+                    <select
+                      value={profile.proficiency[language] ?? ""}
+                      onChange={(e) =>
+                        update("proficiency", {
+                          ...profile.proficiency,
+                          [language]: e.target.value as
+                            "beginner" | "intermediate" | "advanced",
+                        })
+                      }
+                    >
+                      <option value="" disabled>
+                        Choose proficiency
+                      </option>
+                      <option value="beginner">Beginner</option>
+                      <option value="intermediate">Intermediate</option>
+                      <option value="advanced">Advanced</option>
+                    </select>
+                  </label>
+                ))}
               <label>
                 Experience
                 <select

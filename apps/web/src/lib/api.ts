@@ -58,7 +58,12 @@ export async function request<T>(
 }
 
 export const api = {
-  health: () => request<{ status: string }>("health"),
+  health: async () => {
+    const result = await request<{ status: string }>("health");
+    if (result.status !== "ok")
+      throw new ApiError("hosted_configuration_required", 503);
+    return result;
+  },
   runs: () => request<RunHistory[]>("runs"),
   run: (id: string) => request<RunView>(`runs/${encodeURIComponent(id)}`),
   report: (id: string) =>
@@ -114,7 +119,11 @@ export function errorMessage(error: unknown): string {
   if (error.code === "backend_offline" || error.status === 0)
     return "Backend offline. Start the local API and check OSS_API_ORIGIN in the setup guide, then retry.";
   if (error.status === 403)
-    return "Request denied by the local origin or permission protection. Open the app on 127.0.0.1:3000.";
+    return "Request denied by origin or permission checks. Use the configured application address.";
+  if (error.status === 401)
+    return "Your session expired. Reload to start a new private session.";
+  if (error.code === "hosted_configuration_required")
+    return "Hosted configuration is incomplete. Check the deployment runbook; local credentials will not be used.";
   if (error.status === 422)
     return "Check your profile values, supported filters and input limits. Secrets do not belong in a search request.";
   if (error.code.includes("quota") || error.status === 429)

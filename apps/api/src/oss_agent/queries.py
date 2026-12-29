@@ -3,7 +3,9 @@ from oss_agent.security import identifier, terms
 
 
 def plan_queries(profile: Profile) -> dict[str, list[str]]:
-    words = terms(profile.request, 8)
+    words = terms(profile.request, 5)
+    if words.lower() in {"find issues", "find issue", "issues"}:
+        words = ""
     languages = (profile.languages or [profile.language])[:3]
     scopes = ["repo:" + identifier(r, repository=True) for r in profile.repositories]
     if not scopes:
@@ -23,7 +25,7 @@ def plan_queries(profile: Profile) -> dict[str, list[str]]:
                 repo += " fork:false"
             if profile.updated_since:
                 repo += f" pushed:>={profile.updated_since.isoformat()}"
-            for topic in profile.interests[:2]:
+            for topic in profile.interests[:1]:
                 cleaned = terms(topic, 1, filter_stop=False)
                 if cleaned:
                     repo += " topic:" + cleaned
@@ -34,4 +36,22 @@ def plan_queries(profile: Profile) -> dict[str, list[str]]:
                 issue += f' label:"{terms(label, 4, filter_stop=False)}"'
             repositories.append(repo)
             issues.append(issue)
-    return {"repositories": repositories[:4], "issues": issues[:4]}
+    # Diverse alternatives, not an impossible conjunction of all domains/tool names.
+    targeted = []
+    for skill in (profile.frameworks or profile.skills)[:1]:
+        targeted.append(
+            f"{terms(skill, 3, filter_stop=False)} {scopes[0]} is:issue is:open is:public"
+        )
+    for interest in profile.interests[:2]:
+        scope = scopes[0]
+        targeted.append(
+            f"{terms(interest, 2, filter_stop=False)} {scope} is:issue is:open is:public"
+        )
+    for task in profile.task_types[:1]:
+        targeted.insert(
+            0, f"{terms(task, 2, filter_stop=False)} {scopes[0]} is:issue is:open is:public"
+        )
+    return {
+        "repositories": repositories[:4],
+        "issues": list(dict.fromkeys(issues[:1] + targeted + issues[1:]))[:4],
+    }

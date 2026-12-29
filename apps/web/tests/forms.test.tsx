@@ -121,7 +121,7 @@ describe("BYOK secret handling", () => {
     expect(input).toHaveAttribute("type", "password");
     fireEvent.change(input, { target: { value: secret } });
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
-    await screen.findByText(/Credential configured in session memory/);
+    await screen.findByText(/Credential configured on the server/);
     await waitFor(() =>
       expect(screen.queryByLabelText("Your credential")).toBeNull(),
     );

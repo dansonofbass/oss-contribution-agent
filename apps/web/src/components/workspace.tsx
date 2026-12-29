@@ -51,8 +51,10 @@ export function Workspace() {
       <div className="page-heading">
         <div>
           <p className="eyebrow">INVESTIGATION WORKSPACE</p>
-          <h1>Discovery</h1>
-          <p>Find a useful task. Check the evidence before you commit.</p>
+          <h1>Explore</h1>
+          <p>
+            Find a task that fits. Review contribution rules before starting.
+          </p>
         </div>
         <span className="read-only-label">
           READ ONLY <span aria-hidden="true">↗</span>

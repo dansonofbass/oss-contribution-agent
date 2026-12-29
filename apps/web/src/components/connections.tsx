@@ -1,4 +1,5 @@
 "use client";
+import { ModelLab, GitHubAppConnection } from "./model-lab";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -78,7 +79,7 @@ function ConnectionEditor({ status }: { status: ProviderStatus }) {
       });
       setEditing(false);
       setNotice(
-        "Credential configured in session memory. Test metadata to validate connectivity.",
+        "Credential configured on the server. Test metadata to validate connectivity.",
       );
       query.removeQueries({ queryKey: ["models", provider] });
       void query.invalidateQueries({ queryKey: ["providers"] });
@@ -122,7 +123,11 @@ function ConnectionEditor({ status }: { status: ProviderStatus }) {
         <dl className="connection-facts">
           <div>
             <dt>Storage</dt>
-            <dd>Session memory / environment</dd>
+            <dd>
+              {status.storage === "encrypted-ttl"
+                ? "Encrypted - expires after one hour"
+                : "Session memory / environment"}
+            </dd>
           </div>
           <div>
             <dt>Health</dt>
@@ -275,7 +280,7 @@ export function Connections() {
           <p className="eyebrow">INSTALLATION SETTINGS</p>
           <h1>Connections</h1>
           <p>
-            Your credentials. Your local installation. No shared author keys.
+            Your credentials. Your private workspace. No shared author keys.
           </p>
         </div>
         <span className="read-only-label">
@@ -286,9 +291,10 @@ export function Connections() {
       <div className="notice privacy-note">
         <KeyRound size={18} />
         <p>
-          Credentials stay in backend session memory or your local environment.
-          Saved keys are never returned, cached in the browser, or added to a
-          URL. Disconnecting a session does not edit your environment file.
+          Local keys stay in backend memory or your environment. Hosted BYOK
+          keys are encrypted with a one-hour expiry. Saved keys are never
+          returned, cached in the browser, or added to a URL. Disconnecting a
+          session does not edit your environment file.
         </p>
       </div>
       {providers.isPending && <Loading label="Loading connection metadata…" />}
@@ -311,6 +317,7 @@ export function Connections() {
             ))}
         </div>
       )}
+      <GitHubAppConnection />
       <section className="consent-section">
         <p className="eyebrow">EXPLICIT DATA CONSENT</p>
         <h2>Optional online interpretation</h2>
@@ -376,6 +383,7 @@ export function Connections() {
           </p>
         </div>
       </section>
+      <ModelLab />
       {!providers.isPending && !providers.data && !providers.error && (
         <EmptyState icon={KeyRound} title="No connection metadata">
           <p>Start your backend to manage this installation.</p>

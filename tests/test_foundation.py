@@ -123,7 +123,7 @@ def test_upstream_errors_are_redacted(tmp_path, status, code):
     transport = httpx.MockTransport(lambda req: httpx.Response(status, text="secret-upstream-body"))
     with TestClient(create_app(config(tmp_path), transport)) as client:
         response = client.post("/discovery", json={"request": "parser"}, headers=HEADERS)
-        assert response.status_code == 503
+        assert response.status_code == (429 if status == 429 else 503)
         assert response.json() == {"error": code}
 
 

@@ -9,8 +9,7 @@ import httpx
 from oss_agent.adapters.investigation_github import InvestigationGitHub
 from oss_agent.adapters.journal import Journal
 from oss_agent.config import Settings
-from oss_agent.credentials import MemoryCredentialStore
-from oss_agent.domain import ProviderName
+from oss_agent.domain import CredentialStore, ProviderName
 from oss_agent.errors import AdapterError
 from oss_agent.intelligence import (
     apply_conflicts,
@@ -29,9 +28,9 @@ from oss_agent.investigation import (
     Source,
     Stage,
 )
+from oss_agent.matching import preliminary, score_fit
 from oss_agent.queries import plan_queries
-from oss_agent.routing import FreeRouter
-from oss_agent.security import identifier
+from oss_agent.security import identifier, scrub
 
 
 class InvestigationEngine:
@@ -39,7 +38,7 @@ class InvestigationEngine:
         self,
         client: httpx.AsyncClient,
         journal: Journal,
-        credentials: MemoryCredentialStore,
+        credentials: CredentialStore,
         config: Settings,
         owner: str,
     ) -> None:
@@ -51,7 +50,9 @@ class InvestigationEngine:
             owner,
         )
 
-    async def execute(self, run_id: str) -> None:
+    async def execute(
+        self, run_id: str, max_units: int | None = None, max_reads: int | None = None
+    ) -> None:
         saved = self.journal.run(self.owner, run_id)
         if saved is None or saved["status"] != "running":
             return
@@ -77,6 +78,7 @@ class InvestigationEngine:
             secrets,
         )
         github.sources = {k: Source.model_validate(v) for k, v in state.get("sources", {}).items()}
+        github.max_reads = max_reads
         try:
             for index in range(saved["stage"], len(STAGES)):
                 current = self.journal.run(self.owner, run_id)
@@ -88,7 +90,10 @@ class InvestigationEngine:
                 report = None
                 if stage == Stage.AWAIT_SELECTION:
                     report = InvestigationReport(
-                        assessments=[Assessment.model_validate(a) for a in state["assessments"]],
+                        assessments=[
+                            Assessment.model_validate(a)
+                            for a in state["assessments"] + state.get("screened_blockers", [])
+                        ],
                         repositories=[
                             self.repository_summary(r)
                             for r in state.get("repo_metadata", {}).values()
@@ -119,6 +124,7 @@ class InvestigationEngine:
                             "window_days": request.window_days,
                             "sample_size": request.sample_size,
                             "evidence_count": len(github.sources),
+                            "rejections": state.get("rejections", {}),
                         },
                     )
                 self.journal.checkpoint(
@@ -130,7 +136,20 @@ class InvestigationEngine:
                     list(github.sources.values()),
                     report,
                 )
+                if max_units is not None and index - saved["stage"] + 1 >= max_units:
+                    return
         except AdapterError as exc:
+            if exc.code == "advance_yield":
+                state["sources"] = {k: v.model_dump() for k, v in github.sources.items()}
+                with self.journal.connect() as db:
+                    self.journal.validate_fence(db)
+                    import json
+
+                    db.execute(
+                        "UPDATE runs SET checkpoint=? WHERE owner=? AND id=? AND stage=? AND status='running'",
+                        (json.dumps(state), self.owner, run_id, index),
+                    )
+                return
             if exc.code == "checkpoint_interrupted":
                 return
             retry_at = None
@@ -146,6 +165,48 @@ class InvestigationEngine:
         except Exception:  # noqa: BLE001 -- worker boundary deliberately prevents secret-bearing tracebacks
             # Never serialize exception strings: upstream validation can contain secrets.
             self.journal.stop(self.owner, run_id, "failed", "investigation_internal_error")
+
+    async def localize(
+        self,
+        assessment: Assessment,
+        issue: dict[str, Any],
+        documents: dict[str, Any],
+        github: InvestigationGitHub,
+    ) -> None:
+        import base64
+        from urllib.parse import quote
+
+        text = (issue.get("title") or "") + " " + (issue.get("body") or "")
+        paths = list(dict.fromkeys(re.findall(r"(?:[\w.-]+/)+[\w.-]+\.[A-Za-z]+", text)))
+        sha = documents.get("sha")
+        if not sha:
+            return
+        for path in paths[:3]:
+            if path not in documents.get("tree_paths", []) or any(
+                x in path for x in ["..", ":", "%", "\\"]
+            ):
+                continue
+            read = await github.repo_get(
+                assessment.repository, "contents/" + quote(path, safe="/"), {"ref": sha}
+            )
+            if not isinstance(read.value, dict) or read.value.get("size", 999999) > 20000:
+                continue
+            try:
+                content = base64.b64decode(read.value.get("content", ""), validate=False).decode(
+                    "utf-8"
+                )
+                content = str(scrub(content, github.secrets))
+            except (ValueError, UnicodeDecodeError):
+                continue
+            read.source.path = path
+            read.source.sha = sha
+            read.source.excerpt = content[:4000]
+            read.source.excerpt_truncated = len(content) > 4000
+            read.source.source_url = f"https://github.com/{assessment.repository}/blob/{sha}/{path}"
+            assessment.evidence_ids.append(read.source.id)
+            assessment.source_areas.append(
+                {"path": path, "sha": sha, "evidence_id": read.source.id}
+            )
 
     @staticmethod
     def repository_summary(repo: dict[str, Any]) -> dict[str, Any]:
@@ -174,6 +235,10 @@ class InvestigationEngine:
     ) -> None:
         profile = request.profile
         if stage == Stage.VALIDATE:
+            if profile.time_budget_hours:
+                state["caveats"].append(
+                    "Time budget is advisory: heuristic effort is not calibrated to hours"
+                )
             for name in profile.repositories:
                 identifier(name, repository=True)
             for owner in profile.organizations:
@@ -205,6 +270,14 @@ class InvestigationEngine:
             ][: request.repository_limit]
             state["caveats"].extend(caveats)
         elif stage == Stage.ISSUE_DISCOVERY:
+            if request.recheck_number:
+                if len(profile.repositories) != 1:
+                    raise AdapterError("recheck_scope_required")
+                read = await github.repo_get(
+                    profile.repositories[0], f"issues/{request.recheck_number}"
+                )
+                state["issue_search"] = [read.value] if isinstance(read.value, dict) else []
+                return
             queries = list(state["queries"]["issues"])
             # Repository discovery feeds issue discovery, rather than producing unused cards.
             for repo in state.get("repo_search", []):
@@ -216,8 +289,51 @@ class InvestigationEngine:
             state["caveats"].extend(caveats)
         elif stage == Stage.FILTER_DEDUP:
             found = {}
+            state["screened_blockers"] = []
+            rejected: dict[str, int] = {}
             for issue in state["issue_search"]:
-                if issue.get("pull_request") or issue.get("state") != "open":
+                scoped = re.fullmatch(
+                    r"https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)", issue.get("html_url", "")
+                )
+                if (
+                    not scoped
+                    or (
+                        profile.repositories
+                        and scoped[1].lower() not in {r.lower() for r in profile.repositories}
+                    )
+                    or (
+                        profile.organizations
+                        and scoped[1].split("/")[0].lower()
+                        not in {r.lower() for r in profile.organizations}
+                    )
+                ):
+                    rejected["outside_scope_or_unsafe_url"] = (
+                        rejected.get("outside_scope_or_unsafe_url", 0) + 1
+                    )
+                    continue
+                rejection = preliminary(issue, profile)
+                if rejection:
+                    rejected[rejection] = rejected.get(rejection, 0) + 1
+                    match = re.fullmatch(
+                        r"https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)",
+                        issue.get("html_url", ""),
+                    )
+                    if rejection == "currently_assigned" and match:
+                        state["screened_blockers"].append(
+                            Assessment(
+                                issue_id=issue["id"],
+                                repository=match[1],
+                                number=int(match[2]),
+                                title=issue.get("title", ""),
+                                url=issue["html_url"],
+                                gate="BLOCKED",
+                                blockers=[
+                                    "Current assignment; screened before expensive enrichment"
+                                ],
+                                unknowns=["Search snapshot only; deeper investigation skipped"],
+                                evidence_ids=list(github.sources)[:3],
+                            ).model_dump()
+                        )
                     continue
                 match = re.fullmatch(
                     r"https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)", issue.get("html_url", "")
@@ -234,6 +350,7 @@ class InvestigationEngine:
                 }:
                     continue
                 found[int(issue["id"])] = {"repository": name, "number": number, "issue": issue}
+            state["rejections"] = rejected
             state["targets"] = list(found.values())[: request.candidate_limit]
             if len(found) > request.candidate_limit:
                 state["caveats"].append("Candidate enrichment limited by configured bound")
@@ -265,6 +382,7 @@ class InvestigationEngine:
                     url=f"https://github.com/{name}/issues/{target['number']}",
                     evidence_ids=[issue.source.id, repo.source.id],
                     updated_at=issue.value.get("updated_at"),
+                    checked_at=issue.source.checked_at,
                     repository_language=repo.value.get("language"),
                 )
                 if repo.value.get("archived") or repo.value.get("disabled"):
@@ -497,6 +615,7 @@ class InvestigationEngine:
         elif stage == Stage.RANK:
             for row, target in zip(state["assessments"], state["targets"], strict=True):
                 a = Assessment.model_validate(row)
+                await self.localize(a, target["issue"], state["documents"][a.repository], github)
                 rank(
                     a,
                     target["issue"],
@@ -504,17 +623,41 @@ class InvestigationEngine:
                     state["documents"][a.repository],
                     request,
                 )
+                score_fit(a, target["issue"], request)
                 row.update(a.model_dump())
         elif stage == Stage.OPTIONAL_LLM:
+            if not request.use_ai or not request.public_data_consent:
+                for a in state["assessments"]:
+                    a["ai"] = {
+                        "status": "skipped",
+                        "reason": "Deterministic fallback; AI not requested",
+                    }
+                return
+            from oss_agent.routing import FreeRouter
+
             openrouter_key = self.credentials.get(self.owner, ProviderName.OPENROUTER)
             router = FreeRouter(
                 self.client,
                 self.journal,
                 self.owner,
                 openrouter_key,
-                self.config.allow_online_public_code,
+                bool(
+                    self.journal.provider_state(self.owner, "consent").get(
+                        "allowed",
+                        self.config.allow_online_public_code
+                        if self.config.fieldwork_mode == "local"
+                        else False,
+                    )
+                ),
                 consent_guard=lambda: (
-                    self.config.allow_online_public_code
+                    bool(
+                        self.journal.provider_state(self.owner, "consent").get(
+                            "allowed",
+                            self.config.allow_online_public_code
+                            if self.config.fieldwork_mode == "local"
+                            else False,
+                        )
+                    )
                     and self.credentials.get(self.owner, ProviderName.OPENROUTER) == openrouter_key
                     and (self.journal.run(self.owner, run_id) or {}).get("status") == "running"
                 ),
@@ -562,6 +705,7 @@ class InvestigationEngine:
                     {"CANDIDATE": 0, "NEEDS_APPROVAL": 1, "NEEDS_REVIEW": 2, "BLOCKED": 3}[
                         a["gate"]
                     ],
+                    -((a.get("fit_score") or 0) * a.get("fit_coverage", 0)),
                     -(a["heuristic_score"] or 0),
                     a["issue_id"],
                 )

@@ -2,12 +2,19 @@
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Trash2 } from "lucide-react";
-import { api } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { request, api } from "@/lib/api";
 import { dateLabel } from "@/lib/types";
 import { EmptyState, ErrorNotice, Gate, Loading } from "./ui";
 
 export function SavedIssues() {
   const query = useQueryClient();
+  const router = useRouter();
+  const recheck = useMutation({
+    mutationFn: (id: number) =>
+      request<{ id: string }>(`saved-issues/${id}/recheck`, { method: "POST" }),
+    onSuccess: (run) => router.push(`/?run=${run.id}`),
+  });
   const saved = useQuery({ queryKey: ["saved"], queryFn: api.saved });
   const remove = useMutation({
     mutationFn: api.unsaveIssue,
@@ -30,6 +37,7 @@ export function SavedIssues() {
         <ErrorNotice error={saved.error} retry={() => void saved.refetch()} />
       )}{" "}
       {remove.error && <ErrorNotice error={remove.error} />}
+      {recheck.error && <ErrorNotice error={recheck.error} />}
       {saved.data?.length === 0 && (
         <EmptyState icon={Bookmark} title="Keep useful leads close">
           <p>
@@ -56,9 +64,18 @@ export function SavedIssues() {
               </Link>
               <div className="saved-row-meta">
                 <Gate gate={a.gate} />
-                <span className="field-hint">Saved {dateLabel(saved_at)}</span>
+                <span className="field-hint">
+                  Saved {dateLabel(saved_at)} - historical snapshot
+                </span>
               </div>
             </div>
+            <button
+              className="button"
+              disabled={recheck.isPending}
+              onClick={() => recheck.mutate(a.issue_id)}
+            >
+              Recheck current state
+            </button>
             <button
               className="icon-button"
               disabled={remove.isPending}

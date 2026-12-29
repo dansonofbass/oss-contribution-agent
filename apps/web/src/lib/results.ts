@@ -9,7 +9,8 @@ export function sortAssessments(
   descending: boolean,
 ): Assessment[] {
   function value(row: Assessment): string | number | null {
-    if (key === "fit") return row.factors.skill_fit ?? null;
+    if (key === "fit")
+      return row.fit_score == null ? null : row.fit_score * row.fit_coverage;
     if (key === "difficulty") return row.difficulty;
     if (key === "updated")
       return row.updated_at ? Date.parse(row.updated_at) : null;

@@ -8,7 +8,16 @@ import { dateLabel } from "@/lib/types";
 import { EmptyState, ErrorNotice, Loading } from "./ui";
 
 export function HistoryView() {
-  const runs = useQuery({ queryKey: ["runs"], queryFn: api.runs });
+  const runs = useQuery({
+    queryKey: ["runs"],
+    queryFn: api.runs,
+    refetchInterval: (query) =>
+      query.state.data?.some((run) =>
+        ["queued", "running"].includes(run.status),
+      )
+        ? 3000
+        : false,
+  });
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: api.profiles });
   const [selected, setSelected] = useState<string[]>([]);
   const comparisons = useQueries({

@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!**/*.env.example
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -18,3 +19,14 @@ test-results/
 coverage/
 *.tsbuildinfo
 .playwright/
+.vercel/
+*.pem
+*.key
+*.p12
+*.pfx
+docs/live-investigation-results.json
+docs/live-browser-results.json
+docs/readiness-results.json
+docs/structured-readiness-results.json
+docs/milestone-3-secret-scan.json
+docs/screenshots/live-*.png

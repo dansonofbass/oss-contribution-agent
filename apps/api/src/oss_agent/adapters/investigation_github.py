@@ -48,6 +48,8 @@ class InvestigationGitHub:
             self.headers["Authorization"] = "Bearer " + token
         self.sources: dict[str, Source] = {}
         self.public: set[str] = set()
+        self.max_reads: int | None = None
+        self.read_count = 0
 
     async def get(
         self, path: str, params: dict[str, Any] | None = None, optional: bool = False
@@ -76,6 +78,9 @@ class InvestigationGitHub:
             if cached and cached["etag"]:
                 headers["If-None-Match"] = cached["etag"]
             for attempt in range(2):
+                if self.max_reads is not None and self.read_count >= self.max_reads:
+                    raise AdapterError("advance_yield")
+                self.read_count += 1
                 self.journal.charge_request(self.owner, self.run_id, self.budget)
                 try:
                     async with self.client.stream(
@@ -172,6 +177,10 @@ class InvestigationGitHub:
                     if not optional:
                         raise AdapterError("github_unavailable") from None
                     coverage = "unavailable"
+        if value is None and coverage in {"missing", "unavailable", "truncated"}:
+            self.journal.cache_set(
+                self.owner, key, {"value": None, "more": more, "coverage": coverage}, ttl=300
+            )
         if more:
             coverage = "bounded"
         source = Source(

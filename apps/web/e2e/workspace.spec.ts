@@ -38,7 +38,9 @@ test("actual API report, evidence, keyboard tabs, bookmark persistence and histo
   await expect(
     inspector.getByText("Confirmed blockers", { exact: true }),
   ).toBeVisible();
-  await expect(inspector.getByText(/Competing draft PR/)).toBeVisible();
+  await expect(
+    inspector.locator("li").filter({ hasText: /Competing draft PR/ }),
+  ).toBeVisible();
   const policy = page.getByRole("tab", { name: "Policy", exact: true });
   await policy.focus();
   await page.keyboard.press("ArrowRight");
@@ -88,7 +90,7 @@ test("actual API report, evidence, keyboard tabs, bookmark persistence and histo
   await expect(
     page.getByRole("link", { name: "Synthetic Python parser test bug" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.getByRole("link", { name: "Search history", exact: true }).click();
   await expect(
     page.getByText("Synthetic browser fixture", { exact: true }),
   ).toBeVisible();
@@ -258,7 +260,7 @@ for (const width of [1440, 1024, 390, 360]) {
         page.getByRole("button", { name: "Synthetic Python parser test bug" }),
       ).toBeFocused();
     }
-    await page.getByRole("link", { name: "Connections", exact: true }).click();
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Connections", exact: true }),
     ).toBeVisible();
@@ -288,10 +290,23 @@ test("saved profiles, report comparison and all supporting screens are accessibl
     page.getByText("Profile saved to this installation."),
   ).toBeVisible();
   await page.getByRole("button", { name: "Investigate", exact: true }).click();
+  await expect(page).toHaveURL(/run=/);
+  const selectedRun = new URL(page.url()).searchParams.get("run");
+  await expect
+    .poll(
+      async () => {
+        const response = await page.request.get(
+          `/api/backend/runs/${selectedRun}`,
+        );
+        return (await response.json()).status;
+      },
+      { timeout: 20000 },
+    )
+    .toBe("completed");
   await expect(
     page.getByRole("heading", { name: "Investigation results" }),
   ).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.getByRole("link", { name: "Search history", exact: true }).click();
   const boxes = page.locator('input[type="checkbox"]:enabled');
   await boxes.nth(0).check();
   await boxes.nth(1).check();
@@ -356,4 +371,70 @@ test("loading state is visible before a delayed local API response", async ({
       name: "A good contribution starts with a clear brief",
     }),
   ).toBeVisible();
+});
+
+test("deferred GitHub App and three separately confirmed synthetic Model Lab cases", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  await expect(
+    page.getByRole("button", { name: "Connect GitHub", exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByText(/Not configured yet\. The owner/)).toBeVisible();
+  const section = page.locator("article.connection-row").filter({
+    has: page.getByRole("heading", { name: "OpenRouter", exact: true }),
+  });
+  await section.getByLabel("Your credential").fill("synthetic-lab-key");
+  await section.getByRole("button", { name: "Connect", exact: true }).click();
+  await section.getByRole("button", { name: "Test connection" }).click();
+  await page
+    .getByLabel("Free structured-output model")
+    .selectOption("synthetic/model:free");
+  await page
+    .getByLabel("Allow selected public evidence to leave this installation")
+    .check();
+  for (const scenario of ["visible", "assigned_policy", "unknown_policy"]) {
+    await page.getByLabel("Test case").selectOption(scenario);
+    await page
+      .getByLabel("I authorize exactly one free synthetic inference call")
+      .check();
+    await page
+      .getByRole("button", { name: "Run selected test", exact: true })
+      .click();
+    await expect(page.locator("pre.lab-result")).toContainText(
+      `"case": "${scenario}"`,
+    );
+    await expect(
+      page.getByRole("heading", { name: "PASS", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByLabel("I authorize exactly one free synthetic inference call"),
+    ).not.toBeChecked();
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({
+    path: path.resolve("../../docs/screenshots/final-model-lab-1440.png"),
+    fullPage: true,
+  });
+  await expect(
+    page.getByRole("button", { name: "Run selected test", exact: true }),
+  ).toBeDisabled();
+});
+
+test("production scripts use distinct per-request CSP nonces", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const one = await page.goto("/");
+  const csp = one!.headers()["content-security-policy"];
+  expect(csp).toContain("'nonce-");
+  expect(csp.split("style-src")[0]).not.toContain("unsafe-inline");
+  expect(csp).not.toContain("unsafe-eval");
+  const two = await page.request.get("/");
+  expect(two.headers()["content-security-policy"]).not.toBe(csp);
+  await expect(
+    page.getByRole("heading", { name: "Explore", exact: true }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
 });

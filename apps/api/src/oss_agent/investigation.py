@@ -32,8 +32,9 @@ TERMINAL = {"completed", "cancelled", "paused", "failed"}
 class RunInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     profile: Profile
+    recheck_number: int | None = Field(default=None, ge=1, le=10000000)
     pages: int = Field(default=1, ge=1, le=3)
-    candidate_limit: int = Field(default=3, ge=1, le=10)
+    candidate_limit: int = Field(default=10, ge=1, le=10)
     repository_limit: int = Field(default=3, ge=1, le=5)
     request_budget: int = Field(default=180, ge=5, le=500)
     window_days: int = Field(default=90, ge=7, le=365)
@@ -43,11 +44,14 @@ class RunInput(BaseModel):
     model: str | None = Field(default=None, max_length=150)
     max_llm_calls: int = Field(default=2, ge=0, le=6)
     weights: tuple[int, int, int, int] = (35, 25, 25, 15)
+    fit_weights: tuple[int, int, int, int, int] = (25, 25, 20, 15, 15)
 
     @model_validator(mode="after")
     def validate_weights(self) -> "RunInput":
         if min(self.weights) < 0 or sum(self.weights) != 100:
             raise ValueError("Weights must be nonnegative and sum to 100")
+        if min(self.fit_weights) < 0 or sum(self.fit_weights) != 100:
+            raise ValueError("Fit weights must sum to 100")
         return self
 
 
@@ -114,6 +118,14 @@ class Assessment(BaseModel):
     heuristic_score: float | None = None
     evidence_ids: list[str] = Field(default_factory=list)
     ai: dict[str, Any] | None = None
+    fit_score: float | None = None
+    fit_coverage: float = 0
+    fit_factors: list[dict[str, Any]] = Field(default_factory=list)
+    difficulty_confidence: Literal["unknown", "low", "medium"] = "unknown"
+    source_areas: list[dict[str, str]] = Field(default_factory=list)
+    problem: str = ""
+    recommendation: str = "Review evidence and current state on GitHub before acting"
+    checked_at: str | None = None
 
 
 class InvestigationReport(BaseModel):
@@ -135,6 +147,16 @@ class Analysis(BaseModel):
     caveats: list[str] = Field(max_length=10)
     skill_interpretation: str = Field(max_length=1000)
     difficulty: int | None = Field(default=None, ge=1, le=10)
+    query_suggestions: list[str] = Field(default_factory=list, max_length=5)
+
+    @field_validator("query_suggestions")
+    @classmethod
+    def bounded_query_suggestions(cls, values: list[str]) -> list[str]:
+        from oss_agent.security import terms
+
+        if any(len(v) > 80 for v in values):
+            raise ValueError("query_suggestion_too_long")
+        return [terms(v, 3, filter_stop=False) for v in values if v.strip()]
 
     @field_validator("summary", "skill_interpretation")
     @classmethod

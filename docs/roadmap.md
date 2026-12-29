@@ -1,3 +1,14 @@
+# Current product scope: Fieldwork 0.4
+
+The final implementation prompt supersedes earlier milestone stopping rules.
+Read-only discovery, simplified UI, Model Lab, hosted PostgreSQL/storage/session and
+bounded advancement preparation are implemented. Actual Vercel deployment, database
+provisioning/free-account confirmation, real GitHub App registration/login and new
+rotated-key structured tests are external next steps, not completed claims.
+Autonomous coding and runtime publishing remain excluded. See final-verification.md.
+
+## Historical milestone checklist
+
 # Milestone checklist
 
 - [x] 1. Inspect workspace and skills; record architecture/ADRs and security limits.
@@ -32,7 +43,7 @@
 - [ ] 6. Accessibility/performance, reproducible demo, real labeled evaluation,
       dependency/license audit and packaging polish.
 
-Hosted multi-user operation is a separate future project. Stop after Milestone 3.
+Hosted preparation is now tracked in ADR 0004; real hosted deployment remains pending.
 Groq/Gemini inference remains disabled pending safe entitlement verification. No
 untrusted repository execution or GitHub publishing was introduced. The separately
 approved structured smoke returned zero cost but failed output validation; AI readiness

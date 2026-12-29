@@ -32,10 +32,15 @@ export interface ProgressEvent {
 
 export const defaultProfile: Profile = {
   request: "Find issues",
+  task_types: [],
+  proficiency: {},
+  years_experience: null,
+  time_budget_hours: null,
+  ai_policy_preference: "review",
   language: "Python",
-  languages: ["Python", "TypeScript"],
-  skills: ["Python", "TypeScript", "Node.js", "React"],
-  frameworks: ["React", "Node.js"],
+  languages: [],
+  skills: [],
+  frameworks: [],
   interests: [],
   organizations: [],
   repositories: [],
@@ -122,7 +127,7 @@ export function parseEvent(value: unknown): ProgressEvent | undefined {
 
 export const gateLabels: Record<Assessment["gate"], string> = {
   BLOCKED: "Blocked",
-  NEEDS_APPROVAL: "Needs approval",
+  NEEDS_APPROVAL: "Requires approval",
   NEEDS_REVIEW: "Needs review",
   CANDIDATE: "Candidate · recheck",
 };

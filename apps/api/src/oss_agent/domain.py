@@ -34,6 +34,13 @@ class Profile(BaseModel):
     allow_cla: bool = False
     allow_dco: bool = True
     require_tests: bool = True
+    task_types: list[str] = Field(default_factory=list, max_length=8)
+    proficiency: dict[str, Literal["beginner", "intermediate", "advanced"]] = Field(
+        default_factory=dict, max_length=10
+    )
+    years_experience: int | None = Field(default=None, ge=0, le=60)
+    time_budget_hours: int | None = Field(default=None, ge=1, le=200)
+    ai_policy_preference: Literal["manual", "allowed_only", "review"] = "review"
 
     @field_validator(
         "skills",
@@ -45,6 +52,7 @@ class Profile(BaseModel):
         "preferred_countries",
         "licenses",
         "labels",
+        "task_types",
     )
     @classmethod
     def bounded_strings(cls, values: list[str]) -> list[str]:
@@ -53,7 +61,23 @@ class Profile(BaseModel):
             for value in values
         ):
             raise ValueError("Profile entries must be nonempty, bounded printable text")
-        return [value.strip() for value in values]
+        aliases = {
+            "py": "Python",
+            "python": "Python",
+            "js": "JavaScript",
+            "ts": "TypeScript",
+            "typescript": "TypeScript",
+            "golang": "Go",
+            "go": "Go",
+            "node": "Node.js",
+            "nodejs": "Node.js",
+            "reactjs": "React",
+            "k8s": "Kubernetes",
+            "postgres": "PostgreSQL",
+        }
+        return list(
+            dict.fromkeys(aliases.get(value.strip().lower(), value.strip()) for value in values)
+        )
 
 
 class Evidence(BaseModel):

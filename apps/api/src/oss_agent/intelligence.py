@@ -48,6 +48,13 @@ def policies(
                         continue
                     status = "required"
                     if rule == "ai":
+                        if not re.search(
+                            r"(?i)(contribut|pull.request|patch|submission|generated.code|AI.assist|AI.generated)",
+                            line,
+                        ) and not re.search(
+                            r"(?i)(contributing|agents|ai.policy|governance)", file.get("path", "")
+                        ):
+                            continue
                         if re.search(
                             r"(?i)(no\s+(?:AI|LLM)|not (?:accept|allow)|prohibit|forbid|bann?ed|do not.{0,40}(AI|LLM)|(?:AI|LLM).{0,60}(not allowed|not accepted|prohibited|banned))",
                             line,
@@ -317,8 +324,7 @@ def rank(
 ) -> None:
     profile: Profile = request.profile
     body = issue.get("body") or ""
-    labels = [row.get("name", "") for row in issue.get("labels", []) if isinstance(row, dict)]
-    text = " ".join([issue.get("title", ""), body, " ".join(labels)])
+    text = " ".join([issue.get("title", ""), body])
     skills = list(
         dict.fromkeys(
             profile.skills + profile.frameworks + (profile.languages or [profile.language])
@@ -329,7 +335,7 @@ def rank(
             assessment.skill_matches.append(
                 {
                     "skill": skill,
-                    "basis": "Explicit issue title/body/label mention",
+                    "basis": "Explicit issue title/body mention",
                     "evidence_id": assessment.evidence_ids[0],
                 }
             )
@@ -374,6 +380,21 @@ def rank(
             assessment.difficulty = max(7, assessment.difficulty)
         assessment.difficulty_basis = "Heuristic from issue-referenced paths verified in pinned tree; source/tests not executed"
         assessment.above_difficulty_threshold = assessment.difficulty > profile.max_difficulty
+        if assessment.source_areas:
+            assessment.difficulty_confidence = "medium"
+            if all(
+                re.search(r"(?i)(^|/)(tests?|docs?)/|\.(md|rst)$", p["path"])
+                for p in assessment.source_areas
+            ) and not re.search(r"(?i)(distributed|settlement|concurren|security|migration)", text):
+                assessment.difficulty = (
+                    2
+                    if all(p["path"].endswith((".md", ".rst")) for p in assessment.source_areas)
+                    else 3
+                )
+            assessment.difficulty_basis = "Pinned source excerpts and explicit issue scope; tests not executed; estimate assumes acceptance criteria are complete"
+            assessment.above_difficulty_threshold = assessment.difficulty > profile.max_difficulty
+        else:
+            assessment.difficulty_confidence = "low"
     else:
         assessment.unknowns.append("Difficulty unknown without a verified task location")
     if profile.require_tests and not any(

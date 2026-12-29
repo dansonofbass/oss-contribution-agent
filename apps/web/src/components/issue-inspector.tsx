@@ -98,6 +98,9 @@ export function IssueInspector({
         </TabsList>
         <TabsContent value="overview">
           <section className="inspector-section">
+            <h3>Problem & next action</h3>
+            <p>{a.problem || a.title}</p>
+            <p>{a.recommendation}</p>
             <h3>Decision conditions</h3>
             {a.blockers.length > 0 && (
               <div className="condition-list blocked">
@@ -138,20 +141,39 @@ export function IssueInspector({
           </section>
           <section className="inspector-section">
             <h3>Task & skill fit</h3>
+            <p>
+              Provisional fit{" "}
+              {a.fit_score == null ? "Unknown" : `${a.fit_score}/100`} -
+              evidence coverage {Math.round((a.fit_coverage ?? 0) * 100)}%
+            </p>
+            <ul className="simple-list">
+              {a.fit_factors?.map((factor, index) => (
+                <li key={index}>
+                  {String(factor.factor).replaceAll("_", " ")}:{" "}
+                  {String(factor.status)} - {String(factor.weight)}% weight
+                </li>
+              ))}
+            </ul>
+            <p>Difficulty confidence: {a.difficulty_confidence ?? "unknown"}</p>
+            {a.source_areas?.length ? (
+              <ul className="simple-list">
+                {a.source_areas.map((area) => (
+                  <li key={area.path}>
+                    <code>{area.path}</code> - pinned {area.sha.slice(0, 8)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="field-hint">
+                No narrowly relevant source excerpt verified.
+              </p>
+            )}
             <dl className="detail-list">
               <div>
                 <dt>Difficulty estimate</dt>
                 <dd>
                   {a.difficulty === null ? "Unknown" : `${a.difficulty}/10`}
                   {a.above_difficulty_threshold && " · above your target"}
-                </dd>
-              </div>
-              <div>
-                <dt>Heuristic score</dt>
-                <dd>
-                  {a.heuristic_score === null
-                    ? "Unknown · incomplete factors"
-                    : `${a.heuristic_score}/100`}
                 </dd>
               </div>
             </dl>

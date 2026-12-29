@@ -58,9 +58,13 @@ def test_labeled_synthetic_scenarios(tmp_path, case):
     assert a["gate"] == case["gate"]
     assert report["incomplete"] is True
     assert report["mode"] == "no-llm"
-    assert a["difficulty"] == 4
-    assert a["above_difficulty_threshold"] is True
-    assert a["skill_matches"][0]["skill"] == "Python"
+    if case["name"] == "assigned":
+        assert a["difficulty"] is None  # Cheap rejection deliberately skips localization.
+        assert report["coverage"]["rejections"]["currently_assigned"] == 1
+    else:
+        assert a["difficulty"] == 4
+        assert a["above_difficulty_threshold"] is True
+        assert a["skill_matches"][0]["skill"] == "Python"
     ids = {s["id"] for s in report["evidence"]}
     assert set(a["evidence_ids"]).issubset(ids)
     for finding in a["policies"]:
@@ -330,7 +334,9 @@ def test_free_router_resilience_and_consent(tmp_path, mode):
             if mode in {"injection", "no_consent", "missing_key"}:
                 assert not seen
             if mode == "malformed":
-                assert sum(r.method == "POST" for r in seen) == 2
+                assert (
+                    sum(r.method == "POST" for r in seen) == 1
+                )  # New contract: no automatic repair/retry
             if mode in {"auth", "quota"}:
                 await router.analyze(run_id, req, evidence, {})
                 await router.analyze(run_id, req, evidence, {})

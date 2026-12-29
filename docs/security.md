@@ -1,3 +1,38 @@
+# Current hosted preparation security boundary
+
+**NOT DEPLOYED; no production security certification.** ADR 0004 supersedes older
+local-only statements below. Hosted runtime never seeds owner environment keys.
+Opaque server-created guest sessions, exact origin/host and authenticated BFF,
+owner-scoped journal lookups, encrypted one-hour BYOK vault, transactional leases/
+fences/reservations and conservative ingress/read/LLM quotas are implemented.
+GitHub App is empty/disabled; mock web flow uses PKCE/state/replay protection and
+cookie rotation, local-only device flow honors interval/backoff/expiry/denial.
+Disconnect removes local credential use; provider-side grant revocation is manual.
+
+Production script CSP uses unpredictable per-request nonces, with dynamic rendering;
+Next and next-themes receive nonce. Styles retain unsafe-inline for layout/theme
+compatibility; scripts have no production unsafe-inline or eval. Repository/model
+text is escaped and untrusted; code is not cloned or executed. Promising does not
+mean available. No model can weaken blockers or perform GitHub actions.
+
+Migrations are explicit, not startup work. PostgreSQL uses provider pooling plus
+short closed transactions; credentials/URLs remain server-only. Missing required
+settings return safe unavailability and never local SQLite fallback. Cleanup removes
+expired vault/session/cache rows on guest creation. Run/profile retention remains
+an operator responsibility; unauthenticated guest access expires after 24 hours and
+cannot recover a lost session. Backups can retain encrypted ciphertext; protect the
+independent encryption key and revoke/rotate at providers after compromise.
+
+Hosted semantics are tested with isolated SQLite/new API instances. Real PostgreSQL,
+Vercel invocation/cookie/DB flow, real App authorization and rotated-key model checks
+must be verified before public production use. No public-service load/penetration
+certification, browser/device matrix or calibrated acceptance probabilities claimed.
+See [deployment/runbook](vercel-deployment.md), [ADR 0004](adr/0004-hosted-read-only-fieldwork.md),
+[final verification](final-verification.md). Existing .env and prior readiness ledgers
+remain local; this task makes no live outbound call with their keys.
+
+## Historical local implementation notes
+
 # Local threat model and limitations
 
 ## Milestone 3 browser boundary

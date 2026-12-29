@@ -6,6 +6,7 @@ import {
   numeric,
   record,
   text,
+  safeSourceUrl,
   type Assessment,
   type Report,
 } from "@/lib/types";
@@ -28,7 +29,11 @@ export function ResultsTable({
   const [sort, setSort] = useState<SortKey>("gate");
   const [descending, setDescending] = useState(false);
   const [view, setView] = useState<"issues" | "repositories">("issues");
-  const sorted = sortAssessments(assessments, sort, descending);
+  const ordered = sortAssessments(assessments, sort, descending);
+  const sorted = [
+    ...ordered.filter((a) => a.gate !== "BLOCKED"),
+    ...ordered.filter((a) => a.gate === "BLOCKED"),
+  ];
   function column(label: string, key: SortKey, className = "") {
     const active = sort === key;
     return (
@@ -72,6 +77,12 @@ export function ResultsTable({
         </div>
         <span className="field-hint">Bounded results</span>
       </div>
+      {assessments.every((a) => a.gate === "BLOCKED") ? (
+        <p className="notice">
+          No shortlist passed the checked gates. Blocked observations are shown
+          separately below; try a different scope or profile.
+        </p>
+      ) : null}
       {view === "issues" ? (
         <div className="table-scroll">
           <table className="results-table">
@@ -110,6 +121,34 @@ export function ResultsTable({
                     >
                       {row.title}
                     </button>
+                    <span className="issue-summary">
+                      {row.problem?.slice(0, 180) ||
+                        "Review issue evidence for task scope."}
+                    </span>
+                    <span className="issue-summary">
+                      {row.skill_matches.length
+                        ? `Matches: ${row.skill_matches.map((m) => m.skill).join(", ")}`
+                        : "Task skill evidence incomplete"}{" "}
+                      Checked {dateLabel(row.checked_at)}
+                    </span>
+                    <span className="issue-actions">
+                      <a
+                        href={safeSourceUrl(row.url)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open issue on GitHub
+                      </a>
+                      <a
+                        href={safeSourceUrl(
+                          `https://github.com/${row.repository}`,
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open repository
+                      </a>
+                    </span>
                     <span className="issue-language">
                       {row.repository_language ??
                         text(
@@ -121,18 +160,28 @@ export function ResultsTable({
                     </span>
                   </td>
                   <td>
+                    {row.gate === "BLOCKED" ? (
+                      <span className="field-hint">Excluded</span>
+                    ) : null}
                     <Gate gate={row.gate} />
                   </td>
                   <td className="numeric-cell mono">
-                    {row.factors.skill_fit === null ||
-                    row.factors.skill_fit === undefined
-                      ? "—"
-                      : `${Math.round(row.factors.skill_fit)}`}
-                    <small>/100</small>
+                    {row.fit_score == null
+                      ? "Unknown"
+                      : Math.round(row.fit_score)}
+                    <small>
+                      {row.fit_score == null
+                        ? "unknown"
+                        : `provisional - ${Math.round(row.fit_coverage * 100)}% coverage`}
+                    </small>
                   </td>
                   <td className="numeric-cell mono">
                     {row.difficulty ?? "—"}
-                    <small>{row.difficulty === null ? "unknown" : "/10"}</small>
+                    <small>
+                      {row.difficulty === null
+                        ? "unknown"
+                        : `/10 - ${row.difficulty_confidence ?? "low"}`}
+                    </small>
                   </td>
                   <td className="updated-column table-date">
                     {dateLabel(row.updated_at)}
@@ -180,6 +229,34 @@ export function ResultsTable({
                         >
                           {name}
                         </button>
+                        <span className="issue-summary">
+                          {issue.problem?.slice(0, 180) ||
+                            "Review issue evidence for task scope."}
+                        </span>
+                        <span className="issue-summary">
+                          {issue.skill_matches.length
+                            ? `Matches: ${issue.skill_matches.map((m) => m.skill).join(", ")}`
+                            : "Task skill evidence incomplete"}{" "}
+                          Checked {dateLabel(issue.checked_at)}
+                        </span>
+                        <span className="issue-actions">
+                          <a
+                            href={safeSourceUrl(issue.url)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Open issue on GitHub
+                          </a>
+                          <a
+                            href={safeSourceUrl(
+                              `https://github.com/${issue.repository}`,
+                            )}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Open repository
+                          </a>
+                        </span>
                         <span className="issue-language">
                           {text(record(repository.license).spdx_id)} license
                         </span>

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "OSS Contribution Agent",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "paths": {
     "/health": {
@@ -15,11 +15,276 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session": {
+      "post": {
+        "summary": "Guest Session",
+        "operationId": "guest_session_session_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
                   "additionalProperties": {
                     "type": "string"
                   },
                   "type": "object",
-                  "title": "Response Health Health Get"
+                  "title": "Response Guest Session Session Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/logout": {
+      "post": {
+        "summary": "Logout",
+        "operationId": "logout_session_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Logout Session Logout Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/github/start": {
+      "post": {
+        "summary": "Github Start",
+        "operationId": "github_start_auth_github_start_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Github Start Auth Github Start Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/github/callback": {
+      "post": {
+        "summary": "Github Callback",
+        "operationId": "github_callback_auth_github_callback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthCallback"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Github Callback Auth Github Callback Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/github/device": {
+      "post": {
+        "summary": "Device Start",
+        "operationId": "device_start_auth_github_device_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Device Start Auth Github Device Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/github/device/poll": {
+      "post": {
+        "summary": "Device Poll",
+        "operationId": "device_poll_auth_github_device_poll_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Device Poll Auth Github Device Poll Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/github/disconnect": {
+      "delete": {
+        "summary": "Github Cancel",
+        "operationId": "github_cancel_auth_github_disconnect_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Github Cancel Auth Github Disconnect Delete"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/model-lab/test": {
+      "post": {
+        "summary": "Model Lab",
+        "operationId": "model_lab_model_lab_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Model Lab Model Lab Test Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runtime": {
+      "get": {
+        "summary": "Runtime Settings",
+        "operationId": "runtime_settings_runtime_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Runtime Settings Runtime Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/advance": {
+      "post": {
+        "summary": "Advance",
+        "operationId": "advance_runs__run_id__advance_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -808,6 +1073,99 @@
         }
       }
     },
+    "/saved-issues/{issue_id}/recheck": {
+      "post": {
+        "summary": "Recheck Saved",
+        "operationId": "recheck_saved_saved_issues__issue_id__recheck_post",
+        "parameters": [
+          {
+            "name": "issue_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Issue Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedRun"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/event-log": {
+      "get": {
+        "summary": "Event Log",
+        "operationId": "event_log_runs__run_id__event_log_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Event"
+                  },
+                  "title": "Response Event Log Runs  Run Id  Event Log Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/runs/{run_id}/events": {
       "get": {
         "summary": "Run Events",
@@ -1042,6 +1400,71 @@
               }
             ],
             "title": "Ai"
+          },
+          "fit_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Score"
+          },
+          "fit_coverage": {
+            "type": "number",
+            "title": "Fit Coverage",
+            "default": 0
+          },
+          "fit_factors": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Fit Factors"
+          },
+          "difficulty_confidence": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "low",
+              "medium"
+            ],
+            "title": "Difficulty Confidence",
+            "default": "unknown"
+          },
+          "source_areas": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Source Areas"
+          },
+          "problem": {
+            "type": "string",
+            "title": "Problem",
+            "default": ""
+          },
+          "recommendation": {
+            "type": "string",
+            "title": "Recommendation",
+            "default": "Review evidence and current state on GitHub before acting"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
           }
         },
         "type": "object",
@@ -1053,6 +1476,28 @@
           "url"
         ],
         "title": "Assessment"
+      },
+      "AuthCallback": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "state"
+        ],
+        "title": "AuthCallback"
       },
       "ConnectionInput": {
         "properties": {
@@ -1102,6 +1547,39 @@
           "id"
         ],
         "title": "CreatedRun"
+      },
+      "Event": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "at": {
+            "type": "string",
+            "title": "At"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "stage",
+          "status",
+          "at",
+          "detail"
+        ],
+        "title": "Event"
       },
       "Finding": {
         "properties": {
@@ -1236,6 +1714,46 @@
           "coverage"
         ],
         "title": "InvestigationReport"
+      },
+      "LabInput": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_~./:-]+$",
+            "title": "Model"
+          },
+          "case": {
+            "type": "string",
+            "enum": [
+              "visible",
+              "assigned_policy",
+              "unknown_policy"
+            ],
+            "title": "Case"
+          },
+          "confirm_one_free_call": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirm One Free Call"
+          },
+          "max_output_tokens": {
+            "type": "integer",
+            "maximum": 1600.0,
+            "minimum": 200.0,
+            "title": "Max Output Tokens",
+            "default": 1600
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model",
+          "case",
+          "confirm_one_free_call"
+        ],
+        "title": "LabInput"
       },
       "ModelInfo": {
         "properties": {
@@ -1421,6 +1939,63 @@
             "type": "boolean",
             "title": "Require Tests",
             "default": true
+          },
+          "task_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Task Types"
+          },
+          "proficiency": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "beginner",
+                "intermediate",
+                "advanced"
+              ]
+            },
+            "type": "object",
+            "maxProperties": 10,
+            "title": "Proficiency"
+          },
+          "years_experience": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years Experience"
+          },
+          "time_budget_hours": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Budget Hours"
+          },
+          "ai_policy_preference": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "allowed_only",
+              "review"
+            ],
+            "title": "Ai Policy Preference",
+            "default": "review"
           }
         },
         "additionalProperties": false,
@@ -1675,6 +2250,19 @@
           "profile": {
             "$ref": "#/components/schemas/Profile"
           },
+          "recheck_number": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recheck Number"
+          },
           "pages": {
             "type": "integer",
             "maximum": 3.0,
@@ -1687,7 +2275,7 @@
             "maximum": 10.0,
             "minimum": 1.0,
             "title": "Candidate Limit",
-            "default": 3
+            "default": 10
           },
           "repository_limit": {
             "type": "integer",
@@ -1769,6 +2357,36 @@
               35,
               25,
               25,
+              15
+            ]
+          },
+          "fit_weights": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 5,
+            "title": "Fit Weights",
+            "default": [
+              25,
+              25,
+              20,
+              15,
               15
             ]
           }

@@ -1,0 +1,17 @@
+.env
+.env.*
+.venv
+data
+docs
+tests
+.git
+.playwright
+.npm-cache
+.pytest_cache
+.mypy_cache
+.ruff_cache
+apps/web
+**/__pycache__
+**/*.egg-info
+manual_model_test.py
+OSS-Agent-Codex-Master-Prompt.md
