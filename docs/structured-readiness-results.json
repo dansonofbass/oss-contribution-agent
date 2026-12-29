@@ -1,0 +1,24 @@
+{
+  "checked_at": "2026-12-29T08:12:30.451256+00:00",
+  "model": "liquid/lfm-3-1.7b:free",
+  "pricing_guard": "all reported prices zero; explicit free ID",
+  "max_output_tokens": 1200,
+  "attempts": 1,
+  "fallbacks": false,
+  "evidence_ids_supplied": [
+    "gh:a65ca0f6060665541c6faa97",
+    "gh:319443d2d0c6f14a492e2801"
+  ],
+  "http_status": 200,
+  "response_valid": false,
+  "usage": {
+    "prompt_tokens": 276,
+    "completion_tokens": 1200,
+    "total_tokens": 1476,
+    "cost": 0
+  },
+  "validation_error": "invalid_or_empty_structured_content",
+  "old_smoke_ledger_unchanged": true,
+  "citation_id_accuracy": null,
+  "citation_accuracy_limitation": "Not measurable: no schema-valid output was returned."
+}

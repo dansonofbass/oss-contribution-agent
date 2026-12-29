@@ -1,0 +1,72 @@
+{
+  "checked_at": "2026-12-29T07:43:24.258222+00:00",
+  "env_ignored_by_rules": true,
+  "git_repository_initialized": false,
+  "env_exists": true,
+  "configured": {
+    "github_read_token": true,
+    "groq_api_key": true,
+    "gemini_api_key": true,
+    "openrouter_api_key": true
+  },
+  "env_values_loaded": {
+    "github_read_token": true,
+    "groq_api_key": true,
+    "gemini_api_key": true,
+    "openrouter_api_key": true
+  },
+  "paid_enabled": false,
+  "github_write_enabled": false,
+  "github": {
+    "http_status": 200,
+    "public_repo_confirmed": true,
+    "rate_remaining": "4983",
+    "rate_reset": "1798532562"
+  },
+  "groq": {
+    "status": "catalog_reachable",
+    "model_count": 11,
+    "account_free_eligibility": "unknown"
+  },
+  "gemini": {
+    "status": "catalog_reachable",
+    "model_count": 50,
+    "account_free_eligibility": "unknown"
+  },
+  "openrouter": {
+    "status": "catalog_reachable",
+    "model_count": 460,
+    "account_free_eligibility": "explicit_free_model_only",
+    "zero_priced_free_models": [
+      "prime-intellect/intellect-4:free",
+      "~recursive/flint-latest:free",
+      "recursive/flint-v1.1:free",
+      "scaledown/toolcall:free",
+      "liquid/lfm-3-1.7b:free",
+      "particle-ai/particle-1:free",
+      "nvidia/nemotron-3.5-super-vl:free",
+      "~z-ai/glm-latest:free",
+      "z-ai/glm-5.3:free",
+      "nvidia/nemotron-3.5-lightning:free",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "google/gemma-4-26b-a4b-it:free",
+      "google/gemma-4-31b-it:free",
+      "openrouter/free"
+    ],
+    "credential_http_status": 200,
+    "smoke": {
+      "model": "openrouter/free",
+      "http_status": 200,
+      "max_output_tokens": 64,
+      "fallbacks": false,
+      "nonempty_reply": false,
+      "reported_usage": {
+        "prompt_tokens": 22,
+        "completion_tokens": 64,
+        "total_tokens": 86,
+        "cost": 0
+      }
+    }
+  }
+}

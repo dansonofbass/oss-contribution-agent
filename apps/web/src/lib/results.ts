@@ -1,0 +1,30 @@
+import type { Assessment } from "./types";
+
+export type SortKey =
+  "title" | "repository" | "gate" | "fit" | "difficulty" | "updated";
+const gates = { CANDIDATE: 0, NEEDS_APPROVAL: 1, NEEDS_REVIEW: 2, BLOCKED: 3 };
+export function sortAssessments(
+  rows: Assessment[],
+  key: SortKey,
+  descending: boolean,
+): Assessment[] {
+  function value(row: Assessment): string | number | null {
+    if (key === "fit") return row.factors.skill_fit ?? null;
+    if (key === "difficulty") return row.difficulty;
+    if (key === "updated")
+      return row.updated_at ? Date.parse(row.updated_at) : null;
+    if (key === "gate") return gates[row.gate];
+    return row[key].toLowerCase();
+  }
+  return [...rows].sort((a, b) => {
+    const left = value(a),
+      right = value(b);
+    if (left === null) return right === null ? a.issue_id - b.issue_id : 1;
+    if (right === null) return -1;
+    const result =
+      typeof left === "string" && typeof right === "string"
+        ? left.localeCompare(right)
+        : Number(left) - Number(right);
+    return (descending ? -result : result) || a.issue_id - b.issue_id;
+  });
+}

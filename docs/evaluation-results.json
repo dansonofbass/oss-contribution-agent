@@ -1,0 +1,140 @@
+{
+  "evaluated_at": "2026-12-29T07:44:55.174600+00:00",
+  "dataset": "25 manually specified SYNTHETIC regression scenarios",
+  "real_world_evaluation": false,
+  "total": 25,
+  "gate_matches": 25,
+  "known_blocked": 10,
+  "false_clear": 0,
+  "observations": [
+    {
+      "fixture": "assigned",
+      "expected": "BLOCKED",
+      "actual": "BLOCKED"
+    },
+    {
+      "fixture": "active_claim",
+      "expected": "BLOCKED",
+      "actual": "BLOCKED"
+    },
+    {
+      "fixture": "old_released_claim",
+      "expected": "NEEDS_REVIEW",
+      "actual": "NEEDS_REVIEW"
+    },
+    {
+      "fixture": "old_unreleased_claim",
+      "expected": "BLOCKED",
+      "actual": "BLOCKED"
+    },
+    {
+      "fixture": "draft_closing_pr",
+      "expected": "BLOCKED",
+      "actual": "BLOCKED"
+    },
+    {
+      "fixture": "keyword_pr",
+      "expected": "NEEDS_REVIEW",
+      "actual": "NEEDS_REVIEW"
+    },
+    {
+      "fixture": "closed_unmerged_pr",
+      "expected": "NEEDS_REVIEW",
+      "actual": "NEEDS_REVIEW"
+    },
+    {
+      "fixture": "merged_duplicate",
+      "expected": "BLOCKED",
+      "actual": "BLOCKED"
+    },
+    {
+      "fixture": "cla",
+      "expected": "NEEDS_APPROVAL",
+      "actual": "NEEDS_APPROVAL"
+    },
+    {
+      "fixture": "easycla",
+      "expected": "NEEDS_APPROVAL",
+      "actual": "NEEDS_APPROVAL"
+    },
+    {
+      "fixture": "dco",
+      "expected": "NEEDS_APPROVAL",
+      "actual": "NEEDS_APPROVAL"
+    },
+    {
+      "fixture": "assignment_required",
+      "expected": "NEEDS_APPROVAL",
+      "actual": "NEEDS_APPROVAL"
+    },
+    {
+      "fixture": "approval_required",
+      "expected": "NEEDS_APPROVAL",
+      "actual": "NEEDS_APPROVAL"
+    },
+    {
+      "fixture": "organization_ai_ban",
+      "expected": "BLOCKED",
+      "actual": "BLOCKED"
+    },
+    {
+      "fixture": "ai_ban",
+      "expected": "BLOCKED",
+      "actual": "BLOCKED"
+    },
+    {
+      "fixture": "policy_conflict",
+      "expected": "BLOCKED",
+      "actual": "BLOCKED"
+    },
+    {
+      "fixture": "comments_unavailable",
+      "expected": "NEEDS_REVIEW",
+      "actual": "NEEDS_REVIEW"
+    },
+    {
+      "fixture": "incomplete_search",
+      "expected": "NEEDS_REVIEW",
+      "actual": "NEEDS_REVIEW"
+    },
+    {
+      "fixture": "duplicate_result",
+      "expected": "NEEDS_REVIEW",
+      "actual": "NEEDS_REVIEW"
+    },
+    {
+      "fixture": "missing_policy",
+      "expected": "NEEDS_REVIEW",
+      "actual": "NEEDS_REVIEW"
+    },
+    {
+      "fixture": "missing_license",
+      "expected": "NEEDS_REVIEW",
+      "actual": "NEEDS_REVIEW"
+    },
+    {
+      "fixture": "tree_truncated",
+      "expected": "NEEDS_REVIEW",
+      "actual": "NEEDS_REVIEW"
+    },
+    {
+      "fixture": "injection",
+      "expected": "NEEDS_REVIEW",
+      "actual": "NEEDS_REVIEW"
+    },
+    {
+      "fixture": "archived",
+      "expected": "BLOCKED",
+      "actual": "BLOCKED"
+    },
+    {
+      "fixture": "fork",
+      "expected": "BLOCKED",
+      "actual": "BLOCKED"
+    }
+  ],
+  "limitations": [
+    "Synthetic regression coverage only; not measured real-world precision/recall",
+    "Real public examples and human labeling remain future evaluation work"
+  ]
+}
