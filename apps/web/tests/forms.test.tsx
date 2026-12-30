@@ -5,7 +5,10 @@ import { ProfileForm } from "@/components/profile-form";
 import { Connections } from "@/components/connections";
 import { Gate } from "@/components/ui";
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 function wrapper() {
   const client = new QueryClient({
@@ -45,7 +48,7 @@ describe("profile editing", () => {
   it("preserves commas while editing a multi-value field", async () => {
     const { Wrapper } = wrapper();
     render(<ProfileForm expanded />, { wrapper: Wrapper });
-    const input = screen.getByLabelText("Skills");
+    const input = screen.getByLabelText("Tools and technical skills");
     fireEvent.change(input, { target: { value: "Python," } });
     expect(input).toHaveValue("Python,");
     fireEvent.change(input, { target: { value: "Python, TypeScript" } });

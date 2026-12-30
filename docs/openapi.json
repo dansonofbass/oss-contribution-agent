@@ -69,6 +69,24 @@
         }
       }
     },
+    "/auth/github/status": {
+      "get": {
+        "summary": "Github Identity",
+        "operationId": "github_identity_auth_github_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubIdentity"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/github/start": {
       "post": {
         "summary": "Github Start",
@@ -1272,6 +1290,13 @@
             ],
             "title": "Repository Language"
           },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
           "blockers": {
             "items": {
               "type": "string"
@@ -1618,6 +1643,78 @@
           "detail"
         ],
         "title": "Finding"
+      },
+      "GitHubIdentity": {
+        "properties": {
+          "app_configured": {
+            "type": "boolean",
+            "title": "App Configured"
+          },
+          "connected": {
+            "type": "boolean",
+            "title": "Connected"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "github_app",
+              "read_key",
+              "anonymous"
+            ],
+            "title": "Method"
+          },
+          "login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "app_configured",
+          "connected",
+          "method"
+        ],
+        "title": "GitHubIdentity"
       },
       "HTTPValidationError": {
         "properties": {

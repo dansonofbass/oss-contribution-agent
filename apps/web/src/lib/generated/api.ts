@@ -55,6 +55,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/auth/github/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Github Identity */
+    get: operations["github_identity_auth_github_status_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/auth/github/start": {
     parameters: {
       query?: never;
@@ -561,6 +578,8 @@ export interface components {
       updated_at?: string | null;
       /** Repository Language */
       repository_language?: string | null;
+      /** Labels */
+      labels?: string[];
       /** Blockers */
       blockers?: string[];
       /** Approvals */
@@ -701,6 +720,26 @@ export interface components {
       detail: string;
       /** Evidence Ids */
       evidence_ids?: string[];
+    };
+    /** GitHubIdentity */
+    GitHubIdentity: {
+      /** App Configured */
+      app_configured: boolean;
+      /** Connected */
+      connected: boolean;
+      /**
+       * Method
+       * @enum {string}
+       */
+      method: "github_app" | "read_key" | "anonymous";
+      /** Login */
+      login?: string | null;
+      /** Avatar Url */
+      avatar_url?: string | null;
+      /** Verified At */
+      verified_at?: string | null;
+      /** Expires At */
+      expires_at?: number | null;
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -1229,6 +1268,26 @@ export interface operations {
           "application/json": {
             [key: string]: string;
           };
+        };
+      };
+    };
+  };
+  github_identity_auth_github_status_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["GitHubIdentity"];
         };
       };
     };

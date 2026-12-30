@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, request } from "./api";
+import { api, request, ApiError } from "./api";
 import { parseEvent, terminalStatuses, type ProgressEvent } from "./types";
 
 export function useLiveRun(runId: string | undefined) {
@@ -12,7 +12,7 @@ export function useLiveRun(runId: string | undefined) {
   const cursors = useRef(new Map<string, number>());
   const runtime = useQuery({
     queryKey: ["runtime"],
-    queryFn: () => request<{ mode: string }>("runtime"),
+    queryFn: api.runtime,
     retry: false,
   });
   const run = useQuery({
@@ -20,7 +20,9 @@ export function useLiveRun(runId: string | undefined) {
     queryFn: () => api.run(runId!),
     enabled: !!runId,
     refetchInterval: (data) =>
-      data.state.data && !terminalStatuses.has(data.state.data.status)
+      runtime.data?.mode !== "hosted" &&
+      data.state.data &&
+      !terminalStatuses.has(data.state.data.status)
         ? 3000
         : false,
   });
@@ -38,37 +40,55 @@ export function useLiveRun(runId: string | undefined) {
   });
   useEffect(() => {
     if (!runId || !enabled) return;
-    if (runtime.isPending) return;
+    if (runtime.isPending || runtime.isError) return;
     if (runtime.data?.mode === "hosted") {
       let disposed = false;
       let timer: ReturnType<typeof setTimeout>;
       const controller = new AbortController();
       async function poll() {
+        let delay = 5000;
         try {
-          const current = await api.run(runId!);
+          const current =
+            query.getQueryData<Awaited<ReturnType<typeof api.run>>>([
+              "run",
+              runId,
+            ]) ??
+            (await query.fetchQuery({
+              queryKey: ["run", runId],
+              queryFn: () => api.run(runId!),
+            }));
           if (disposed) return;
-          query.setQueryData(["run", runId], current);
+          if (!current) throw new Error("run_unavailable");
+          const advanced = terminalStatuses.has(current.status)
+            ? current
+            : await request<Awaited<ReturnType<typeof api.run>>>(
+                `runs/${runId}/advance`,
+                {
+                  method: "POST",
+                  headers: { "Idempotency-Key": crypto.randomUUID() },
+                  signal: controller.signal,
+                },
+              );
+          if (disposed) return;
+          query.setQueryData(["run", runId], advanced);
           const log = await request<ProgressEvent[]>(
             `runs/${runId}/event-log`,
             { signal: controller.signal },
           );
           if (disposed) return;
           query.setQueryData(["events", runId], log);
-          if (terminalStatuses.has(current.status)) {
+          if (terminalStatuses.has(advanced.status)) {
             setConnection("stopped");
             void query.invalidateQueries({ queryKey: ["runs"] });
             return;
           }
           setConnection("polling · advances while this page is open");
-          await request(`runs/${runId}/advance`, {
-            method: "POST",
-            headers: { "Idempotency-Key": crypto.randomUUID() },
-            signal: controller.signal,
-          });
-        } catch {
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 429)
+            delay = Math.max(delay, (error.retryAfter ?? 60) * 1000);
           if (!disposed) setConnection("reconnecting · polling");
         }
-        if (!disposed) timer = setTimeout(() => void poll(), 3500);
+        if (!disposed) timer = setTimeout(() => void poll(), delay);
       }
       void poll();
       return () => {
@@ -130,7 +150,15 @@ export function useLiveRun(runId: string | undefined) {
       disposed = true;
       source.close();
     };
-  }, [runId, enabled, attempt, query, runtime.data?.mode, runtime.isPending]);
+  }, [
+    runId,
+    enabled,
+    attempt,
+    query,
+    runtime.data?.mode,
+    runtime.isPending,
+    runtime.isError,
+  ]);
   const reconnect = useCallback(() => {
     setEnabled(true);
     setAttempt((value) => value + 1);

@@ -1,25 +1,29 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bookmark,
   Compass,
-  KeyRound,
+  History,
   Moon,
   Search,
+  Settings2,
   ShieldCheck,
   Sun,
   UserRound,
+  GitBranch,
 } from "lucide-react";
 import { api } from "@/lib/api";
 
 const links = [
   { href: "/", title: "Explore", icon: Search },
-  { href: "/profile", title: "Profile", icon: UserRound },
   { href: "/saved", title: "Saved", icon: Bookmark },
-  { href: "/settings", title: "Settings", icon: KeyRound },
+  { href: "/history", title: "History", icon: History },
+  { href: "/profile", title: "Profile", icon: UserRound },
+  { href: "/settings", title: "Settings", icon: Settings2 },
 ];
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -27,84 +31,127 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const health = useQuery({
     queryKey: ["health"],
     queryFn: api.health,
-    refetchInterval: 30_000,
+    refetchInterval: 60000,
     retry: false,
   });
+  const github = useQuery({
+    queryKey: ["github-identity"],
+    queryFn: api.githubIdentity,
+    refetchInterval: 60000,
+    retry: false,
+  });
+  const identity = github.data;
   return (
     <div className="app-shell">
-      <a href="#main" className="skip-link">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("main")?.focus();
+        }}
+      >
         Skip to workspace
       </a>
-      <aside className="sidebar" aria-label="Application navigation">
-        <Link href="/" className="brand">
-          <span className="brand-mark">
-            <Compass size={21} strokeWidth={1.6} />
-          </span>
-          <span>
-            Fieldwork<small>OPEN SOURCE DESK</small>
-          </span>
-        </Link>
-        <p className="nav-label">WORKSPACE</p>
-        <nav>
-          {links.map(({ href, title, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={path === href ? "page" : undefined}
-              className={path === href ? "nav-link active" : "nav-link"}
-            >
-              <Icon size={17} aria-hidden="true" />
-              {title}
-            </Link>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="local-note">
-            <ShieldCheck size={16} aria-hidden="true" />
-            <div>
-              Read-only workspace<small>GitHub writes disabled</small>
-            </div>
-          </div>
-          <div className="sidebar-controls">
-            <span className="connection-state">
-              <span
-                className={
-                  health.isSuccess ? "status-dot online" : "status-dot"
-                }
-              />
-              {health.isPending
-                ? "Connecting"
-                : health.isSuccess
-                  ? "API connected"
-                  : "API offline"}
+      <header className="app-header">
+        <div className="header-inner">
+          <Link href="/" className="brand" aria-label="Fieldwork home">
+            <span className="brand-mark">
+              <Compass size={20} strokeWidth={1.7} />
             </span>
+            <span>Fieldwork</span>
+            <span className="brand-caption">open source, in focus</span>
+          </Link>
+          <div className="header-tools">
+            <Link
+              href="/settings#github"
+              className="account-status"
+              title={
+                github.error
+                  ? "Account status unavailable"
+                  : identity?.connected
+                    ? "Manage GitHub connection"
+                    : "Connect GitHub or use guest discovery"
+              }
+            >
+              {identity?.login && identity.avatar_url ? (
+                <Image
+                  unoptimized
+                  src={identity.avatar_url}
+                  width={24}
+                  height={24}
+                  alt=""
+                  className="account-avatar"
+                />
+              ) : (
+                <GitBranch size={16} aria-hidden="true" />
+              )}
+              <span>
+                {identity?.login
+                  ? `@${identity.login}`
+                  : identity?.connected
+                    ? "Read key configured"
+                    : github.isPending
+                      ? "Checking GitHub"
+                      : github.error
+                        ? "Account unavailable"
+                        : "Connect GitHub"}
+              </span>
+              {identity?.login ? (
+                <span
+                  className="connection-dot"
+                  aria-label="Verified GitHub identity"
+                />
+              ) : null}
+            </Link>
             <button
-              className="icon-button"
+              className="icon-button theme-toggle"
               aria-label="Toggle color theme"
               onClick={() =>
                 setTheme(resolvedTheme === "dark" ? "light" : "dark")
               }
             >
-              <Moon className="theme-moon" size={16} />
-              <Sun className="theme-sun" size={16} />
+              <Moon className="theme-moon" size={17} />
+              <Sun className="theme-sun" size={17} />
             </button>
           </div>
+          <nav aria-label="Application navigation" className="primary-nav">
+            {links.map(({ href, title, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className={path === href ? "nav-link active" : "nav-link"}
+                aria-current={path === href ? "page" : undefined}
+              >
+                <Icon size={15} aria-hidden="true" />
+                {title}
+              </Link>
+            ))}
+          </nav>
         </div>
-      </aside>
-      <div className="main-shell">
-        <header className="topbar">
-          <span className="topbar-label">CONTRIBUTION INTELLIGENCE</span>
-          <Link href="/history" className="text-button">
-            Search history
-          </Link>
-          <span className="topbar-right">
-            Public evidence <span aria-hidden="true">/</span> Human decisions
-          </span>
-        </header>
-        <main id="main" tabIndex={-1}>
-          {children}
-        </main>
-      </div>
+      </header>
+      <main id="main" tabIndex={-1}>
+        {children}
+      </main>
+      <footer className="app-footer">
+        <span>
+          <ShieldCheck size={14} />
+          Read-only GitHub access
+        </span>
+        <span>
+          <span
+            className={
+              health.isSuccess ? "connection-dot" : "connection-dot offline"
+            }
+          />
+          {health.isPending
+            ? "Connecting to API"
+            : health.isSuccess
+              ? "API connected"
+              : "API unavailable"}
+        </span>
+        <span>Evidence informs. You decide.</span>
+      </footer>
     </div>
   );
 }

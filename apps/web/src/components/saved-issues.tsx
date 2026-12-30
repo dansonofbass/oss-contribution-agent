@@ -5,7 +5,7 @@ import { Bookmark, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { request, api } from "@/lib/api";
 import { dateLabel } from "@/lib/types";
-import { EmptyState, ErrorNotice, Gate, Loading } from "./ui";
+import { EmptyState, ErrorNotice, Gate, Loading, SourceLink } from "./ui";
 
 export function SavedIssues() {
   const query = useQueryClient();
@@ -27,8 +27,8 @@ export function SavedIssues() {
           <p className="eyebrow">YOUR REVIEW QUEUE</p>
           <h1>Saved issues</h1>
           <p>
-            Local bookmarks preserve the investigation context. Saving does not
-            claim an issue.
+            Bookmarks preserve the investigation context. Saving does not claim
+            an issue.
           </p>
         </div>
       </div>
@@ -64,6 +64,7 @@ export function SavedIssues() {
               </Link>
               <div className="saved-row-meta">
                 <Gate gate={a.gate} />
+                <SourceLink href={a.url}>Open on GitHub</SourceLink>
                 <span className="field-hint">
                   Saved {dateLabel(saved_at)} - historical snapshot
                 </span>

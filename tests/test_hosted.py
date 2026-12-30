@@ -272,7 +272,11 @@ def test_github_auth_disabled_and_web_pkce_state_replay(tmp_path):
             200,
             json={"access_token": "synthetic-token"}
             if req.method == "POST"
-            else {"id": 123, "login": "fixture"},
+            else {
+                "id": 123,
+                "login": "fixture",
+                "avatar_url": "https://avatars.githubusercontent.com/u/123",
+            },
         )
 
     async def scenario():
@@ -286,10 +290,16 @@ def test_github_auth_disabled_and_web_pkce_state_replay(tmp_path):
             assert "secret" not in url and "scope=" not in url
             result = await service.callback("a", "synthetic-code", query["state"][0])
             assert result["status"] == "connected"
+            identity = state.journal.provider_state("a", "github_identity")
+            assert identity["login"] == "fixture"
+            assert identity["avatar_url"] == "https://avatars.githubusercontent.com/u/123"
+            assert "synthetic-token" not in str(identity)
+            assert state.journal.provider_state("b", "github_identity") == {}
             with pytest.raises(AdapterError, match="replayed"):
                 await service.callback("a", "synthetic-code", query["state"][0])
             assert len(calls) == 2
             service.cancel("a")
+            assert state.journal.provider_state("a", "github_identity") == {}
             assert credentials.get("a", ProviderName.GITHUB) is None
 
     asyncio.run(scenario())
@@ -366,3 +376,46 @@ def test_device_flow_backoff_denial_and_cancel(tmp_path):
                 await service.device_poll("a")
 
     asyncio.run(scenario())
+
+
+def test_verified_identity_is_private_expires_and_clears_on_key_replacement(tmp_path):
+    import time
+
+    journal, config, state = setup(tmp_path)
+    config.github_app_enabled = True
+    config.github_app_client_id = "synthetic-client"
+
+    def handler(request):
+        assert request.method == "GET" and request.url.path == "/user"
+        return httpx.Response(
+            200,
+            json={"id": 42, "login": "synthetic-user", "avatar_url": "https://evil.test/avatar"},
+        )
+
+    app = create_app(config, httpx.MockTransport(handler), journal)
+    with TestClient(app) as client:
+        token = client.post("/session", headers=headers(config)).json()["token"]
+        other = client.post("/session", headers=headers(config)).json()["token"]
+        a, b = headers(config, token), headers(config, other)
+        owner = state.resolve(token)
+        asyncio.run(
+            app.state.github_auth.accept(
+                owner, {"access_token": "synthetic-oauth-token", "expires_in": 3600}
+            )
+        )
+        identity = client.get("/auth/github/status", headers=a)
+        assert identity.json()["login"] == "synthetic-user"
+        assert identity.json()["avatar_url"] is None
+        assert "synthetic-oauth-token" not in identity.text
+        assert client.get("/auth/github/status", headers=b).json()["login"] is None
+        record = journal.provider_state(owner, "github_identity")
+        journal.provider_state(owner, "github_identity", {**record, "expires_at": time.time() - 1})
+        assert client.get("/auth/github/status", headers=a).json()["login"] is None
+        journal.provider_state(owner, "github_identity", record)
+        replacement = client.put(
+            "/connections/github", headers=a, json={"credential": "synthetic-replacement-key"}
+        )
+        assert replacement.json()["storage"] == "encrypted-ttl"
+        assert client.get("/auth/github/status", headers=a).json()["method"] == "read_key"
+        client.delete("/auth/github/disconnect", headers=a)
+        assert client.get("/auth/github/status", headers=a).json()["connected"] is False

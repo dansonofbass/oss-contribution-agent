@@ -3,7 +3,7 @@ const publicPaths = [
   /^health$/,
   /^runtime$/,
   /^session\/logout$/,
-  /^auth\/github\/(start|device|device\/poll|disconnect)$/,
+  /^auth\/github\/(status|start|device|device\/poll|disconnect)$/,
   /^model-lab\/test$/,
   /^settings$/,
   /^settings\/consent$/,

@@ -384,6 +384,11 @@ class InvestigationEngine:
                     updated_at=issue.value.get("updated_at"),
                     checked_at=issue.source.checked_at,
                     repository_language=repo.value.get("language"),
+                    labels=[
+                        row["name"]
+                        for row in issue.value.get("labels", [])
+                        if isinstance(row, dict) and isinstance(row.get("name"), str)
+                    ][:30],
                 )
                 if repo.value.get("archived") or repo.value.get("disabled"):
                     assessment.blockers.append("Repository archived or disabled")

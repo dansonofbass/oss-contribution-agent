@@ -3,9 +3,9 @@ export default function NotFound() {
   return (
     <section className="page-content">
       <h1>Page not found</h1>
-      <p>Return to your local investigation workspace.</p>
+      <p>Return to your investigation workspace.</p>
       <Link className="button primary" href="/">
-        Open Discovery
+        Explore issues
       </Link>
     </section>
   );

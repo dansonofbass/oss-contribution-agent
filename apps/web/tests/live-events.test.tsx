@@ -70,3 +70,33 @@ it("replays past pauses and resumes in order, closes only after checking current
   await waitFor(() => expect(source.close).toHaveBeenCalled());
   expect(result.current.connection).toBe("stopped");
 });
+
+it("hosted advance response supplies status without duplicate polling and stops at a terminal checkpoint", async () => {
+  const calls: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      calls.push(url);
+      if (url.endsWith("/runtime")) return Response.json({ mode: "hosted" });
+      if (url.endsWith("/advance"))
+        return Response.json({ id: "hosted-run", status: "completed" });
+      if (url.endsWith("/event-log")) return Response.json([]);
+      if (url.endsWith("/report"))
+        return Response.json({ assessments: [], evidence: [] });
+      return Response.json({ id: "hosted-run", status: "queued" });
+    }),
+  );
+  const query = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { result, unmount } = renderHook(() => useLiveRun("hosted-run"), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={query}>{children}</QueryClientProvider>
+    ),
+  });
+  await waitFor(() => expect(result.current.connection).toBe("stopped"));
+  expect(calls.filter((u) => u.endsWith("/runs/hosted-run"))).toHaveLength(1);
+  expect(calls.filter((u) => u.endsWith("/advance"))).toHaveLength(1);
+  expect(result.current.run.data?.status).toBe("completed");
+  unmount();
+});

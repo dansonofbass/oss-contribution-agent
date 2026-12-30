@@ -116,3 +116,13 @@ Model examples in the master prompt are not assumed valid or free:
 Documentation cannot verify an individual installation's free plan. Groq/Gemini catalogs
 therefore never authorize inference. OpenRouter requires both a free ID and explicit
 zero prompt/completion catalog prices. No hardcoded model selection or paid fallback.
+
+
+## Compact workspace revision
+
+ADR 0005 preserves the deployed architecture. The new typed GitHub identity read
+model uses the existing owner-scoped provider_state store; labels are materialized
+from fetched issue data in new assessments. Legacy reports default to an empty label
+list. Neither change needs a migration. Both web and API must be manually redeployed.
+Guest bootstrap, client cache expiry and hosted polling fixes live in the existing
+React/BFF workflow; they do not remove bridge, origin, quota or lease enforcement.

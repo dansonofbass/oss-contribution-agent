@@ -7,7 +7,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Fieldwork · Open source investigations",
   description:
-    "A local workspace for evidence-backed open source contribution decisions.",
+    "An evidence-first workspace for finding and evaluating open source issues.",
 };
 export default async function RootLayout({
   children,

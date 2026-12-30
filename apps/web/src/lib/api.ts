@@ -12,12 +12,14 @@ import type {
   SavedIssue,
   SavedProfile,
   Settings,
+  GitHubIdentity,
 } from "./types";
 
 export class ApiError extends Error {
   constructor(
     public code: string,
     public status: number,
+    public retryAfter: number | null = null,
   ) {
     super(code);
     this.name = "ApiError";
@@ -52,12 +54,26 @@ export async function request<T>(
     } catch {
       /* No raw response bodies enter UI errors. */
     }
-    throw new ApiError(code, response.status);
+    const retry = response.headers.get("retry-after");
+    if (response.status === 401 && typeof window !== "undefined")
+      window.dispatchEvent(new Event("fieldwork:session-expired"));
+    throw new ApiError(
+      code,
+      response.status,
+      retry && /^\d+$/.test(retry) ? Number(retry) : null,
+    );
   }
   return response.json() as Promise<T>;
 }
 
 export const api = {
+  runtime: () =>
+    request<{
+      mode: "hosted" | "local";
+      execution: string;
+      github_app_configured: boolean;
+    }>("runtime"),
+  githubIdentity: () => request<GitHubIdentity>("auth/github/status"),
   health: async () => {
     const result = await request<{ status: string }>("health");
     if (result.status !== "ok")
@@ -117,7 +133,7 @@ export function errorMessage(error: unknown): string {
   if (!(error instanceof ApiError))
     return "Something interrupted this request. Try again.";
   if (error.code === "backend_offline" || error.status === 0)
-    return "Backend offline. Start the local API and check OSS_API_ORIGIN in the setup guide, then retry.";
+    return "Backend offline. Retry in a moment. If you are running locally, check that the API is running.";
   if (error.status === 403)
     return "Request denied by origin or permission checks. Use the configured application address.";
   if (error.status === 401)
@@ -127,7 +143,9 @@ export function errorMessage(error: unknown): string {
   if (error.status === 422)
     return "Check your profile values, supported filters and input limits. Secrets do not belong in a search request.";
   if (error.code.includes("quota") || error.status === 429)
-    return "Quota exhausted. Wait for the reported reset before resuming; credentials will not be rotated.";
+    return error.retryAfter
+      ? `Rate limit reached. Wait at least ${error.retryAfter} seconds before retrying.`
+      : "Quota exhausted. Wait for the reported reset before resuming; credentials will not be rotated.";
   if (error.code.includes("auth") || error.code === "connection_missing")
     return "Connection unavailable. Check or replace your credential in Connections.";
   if (error.code.includes("transition"))

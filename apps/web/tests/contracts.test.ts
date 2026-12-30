@@ -5,8 +5,9 @@ import {
   trustedRequest,
 } from "@/lib/bridge-policy";
 import { parseEvent, safeSourceUrl } from "@/lib/types";
-import { sortAssessments } from "@/lib/results";
+import { filterAssessments, sortAssessments } from "@/lib/results";
 import type { Assessment } from "@/lib/types";
+import { normalizedTags } from "@/lib/profile";
 import { ApiError, errorMessage } from "@/lib/api";
 
 describe("local API boundary", () => {
@@ -120,4 +121,61 @@ describe("evidence and state interpretation", () => {
     expect(errorMessage(error)).not.toContain("arbitrary-body");
     expect(errorMessage(error).length).toBeGreaterThan(25);
   });
+});
+
+it("normalizes reusable profile aliases without inventing proficiency", () => {
+  expect(normalizedTags("py, Python, ts, node, Pytest")).toEqual([
+    "Python",
+    "TypeScript",
+    "Node.js",
+    "Pytest",
+  ]);
+});
+it("filters actual labels, skill evidence, gates and unknown difficulty independently", () => {
+  const rows = [
+    {
+      issue_id: 1,
+      repository: "synthetic/payments",
+      title: "Fix parser",
+      problem: "boundary",
+      labels: ["bug"],
+      skill_matches: [{ skill: "Python" }],
+      gate: "NEEDS_REVIEW",
+      repository_language: "Python",
+      difficulty: null,
+    },
+    {
+      issue_id: 2,
+      repository: "synthetic/ui",
+      title: "Focus test",
+      problem: "keyboard",
+      labels: ["accessibility"],
+      skill_matches: [],
+      gate: "BLOCKED",
+      repository_language: "TypeScript",
+      difficulty: 2,
+    },
+  ] as unknown as Assessment[];
+  const filters = { query: "", gate: "", language: "", difficulty: "" };
+  expect(
+    filterAssessments(rows, { ...filters, query: "accessibility" }).map(
+      (r) => r.issue_id,
+    ),
+  ).toEqual([2]);
+  expect(
+    filterAssessments(rows, {
+      ...filters,
+      query: "Python",
+      difficulty: "unknown",
+    }).map((r) => r.issue_id),
+  ).toEqual([1]);
+  expect(
+    filterAssessments(rows, { ...filters, difficulty: "3" }).map(
+      (r) => r.issue_id,
+    ),
+  ).toEqual([2]);
+  expect(filterAssessments(rows, { ...filters, gate: "CANDIDATE" })).toEqual(
+    [],
+  );
+  expect(rows[0].gate).toBe("NEEDS_REVIEW");
 });

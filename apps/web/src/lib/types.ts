@@ -21,6 +21,7 @@ export type Settings = Complete<components["schemas"]["SettingsView"]>;
 export type SavedIssue = Complete<components["schemas"]["SavedIssue"]>;
 export type SavedProfile = Complete<components["schemas"]["ProfileEntry"]>;
 export type Provider = Complete<components["schemas"]["ProviderName"]>;
+export type GitHubIdentity = Complete<components["schemas"]["GitHubIdentity"]>;
 
 export interface ProgressEvent {
   seq: number;
@@ -112,6 +113,17 @@ export function safeSourceUrl(value: string): string | undefined {
     return undefined;
   }
 }
+export function repositoryUrl(
+  repository: string,
+  fork = false,
+): string | undefined {
+  if (
+    !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) ||
+    repository.split("/").some((p) => p === "." || p === "..")
+  )
+    return;
+  return `https://github.com/${repository}${fork ? "/fork" : ""}`;
+}
 export function parseEvent(value: unknown): ProgressEvent | undefined {
   const data = record(value);
   if (
@@ -129,5 +141,5 @@ export const gateLabels: Record<Assessment["gate"], string> = {
   BLOCKED: "Blocked",
   NEEDS_APPROVAL: "Requires approval",
   NEEDS_REVIEW: "Needs review",
-  CANDIDATE: "Candidate · recheck",
+  CANDIDATE: "Promising",
 };

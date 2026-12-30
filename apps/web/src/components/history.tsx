@@ -1,13 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, History as HistoryIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { dateLabel } from "@/lib/types";
 import { EmptyState, ErrorNotice, Loading } from "./ui";
 
 export function HistoryView() {
+  const query = useQueryClient();
+  const router = useRouter();
   const runs = useQuery({
     queryKey: ["runs"],
     queryFn: api.runs,
@@ -48,8 +51,8 @@ export function HistoryView() {
           title="Your first investigation belongs here"
         >
           <p>
-            Completed and interrupted runs are saved locally, including their
-            checkpoints.
+            Completed and interrupted runs are saved in your workspace,
+            including their checkpoints.
           </p>
           <Link className="button primary" href="/">
             Start an investigation
@@ -187,7 +190,7 @@ export function HistoryView() {
         {profiles.error && <ErrorNotice error={profiles.error} />}
         <p className="field-hint">
           {profiles.data?.length
-            ? `${profiles.data.length} local profile${profiles.data.length === 1 ? "" : "s"}. Load a saved profile from the advanced filters on Discovery or Profile.`
+            ? `${profiles.data.length} saved profile${profiles.data.length === 1 ? "" : "s"}. Load a saved profile from the advanced filters on Explore or Profile.`
             : "Save a profile from the advanced filters to reuse your search scope."}
         </p>
         {profiles.data?.map((profile) => (
@@ -196,6 +199,15 @@ export function HistoryView() {
             <span>
               {profile.profile.skills.join(", ") || "No skills specified"}
             </span>
+            <button
+              className="button small"
+              onClick={() => {
+                query.setQueryData(["active-profile"], profile.profile);
+                router.push("/");
+              }}
+            >
+              Use profile
+            </button>
             <span className="mono">≤ {profile.profile.max_difficulty}/10</span>
           </div>
         ))}

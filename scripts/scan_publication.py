@@ -4,6 +4,7 @@ Existing .env is read only to compare locally, never copied or sent to a provide
 Run from repository root after an explicit allowlisted stage operation.
 """
 
+import argparse
 import hashlib
 import json
 import re
@@ -18,6 +19,9 @@ def git(*args: str) -> bytes:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--baseline", default="data/final-env-baseline.private")
+    args = parser.parse_args()
     values = dotenv_values(".env") if Path(".env").exists() else {}
     secrets = [
         str(v).encode()
@@ -61,7 +65,7 @@ def main() -> None:
                     "reason": "historical_credential_pattern",
                 }
             )
-    baseline = Path("data/final-env-baseline.private")
+    baseline = Path(args.baseline)
     built_count = 0
     for path in Path("apps/web/.next").rglob("*"):
         if path.is_file() and path.suffix in {".js", ".json", ".html", ".css", ".map"}:

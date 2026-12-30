@@ -11,6 +11,7 @@ import { RunProgress } from "./run-progress";
 import { ResultsTable } from "./results-table";
 import { IssueInspector } from "./issue-inspector";
 import { EmptyState, ErrorNotice, Loading } from "./ui";
+import { PageHeading } from "./page-heading";
 
 export function Workspace() {
   const router = useRouter();
@@ -40,26 +41,17 @@ export function Workspace() {
     });
     return () => cancelAnimationFrame(frame);
   }, [explicit]);
-  const selected =
-    assessments.find((a) => a.issue_id === Number(explicit)) ?? assessments[0];
+  const selected = assessments.find((a) => a.issue_id === Number(explicit));
   const savedIds = new Set(saved.data?.map((row) => row.assessment.issue_id));
   function select(issue: number) {
     router.push(`/?run=${runId}&issue=${issue}`, { scroll: false });
   }
   return (
     <div className="workspace-page">
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">INVESTIGATION WORKSPACE</p>
-          <h1>Explore</h1>
-          <p>
-            Find a task that fits. Review contribution rules before starting.
-          </p>
-        </div>
-        <span className="read-only-label">
-          READ ONLY <span aria-hidden="true">↗</span>
-        </span>
-      </div>
+      <PageHeading
+        title="Explore"
+        description="Find an issue that fits your skills. Check the contribution rules before you start."
+      />
       <ProfileForm />
       {history.error && (
         <ErrorNotice
@@ -118,6 +110,8 @@ export function Workspace() {
               selected={selected?.issue_id}
               onSelect={select}
               savedIds={savedIds}
+              runId={runId}
+              completed={live.run.data?.status === "completed"}
             />
             {selected && runId && (
               <IssueInspector
@@ -152,7 +146,7 @@ export function Workspace() {
                 ? "No matching issues in this search"
                 : runId
                   ? "Evidence is still being gathered"
-                  : "A good contribution starts with a clear brief"
+                  : "Your next contribution starts here"
             }
           >
             <p>

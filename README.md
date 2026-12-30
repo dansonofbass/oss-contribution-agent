@@ -6,8 +6,10 @@ effort confidence, contribution requirements, claims/PR conflicts, community sam
 source links and actionable next steps. Missing evidence stays unknown. AI is optional.
 Original code/assets are MIT licensed.
 
-**NOT DEPLOYED. GitHub App intentionally disabled. New owner keys and real structured
-output tests pending.** No autonomous coding, code execution/cloning, issue claims,
+**Existing production deployments are reachable. This UI redesign requires manual
+frontend and backend redeployment; none was triggered during this task.**
+See [redesign verification](docs/ui-redesign-verification.md) for actual checks and
+remaining real OAuth/inference verification. No autonomous coding, code execution/cloning, issue claims,
 comments, forks, PRs, legal assent or runtime GitHub writes. No paid model/fallback.
 
 ## Run locally (Windows)

@@ -39,6 +39,16 @@ class ProviderTest(BaseModel):
     inference_tested: bool = False
 
 
+class GitHubIdentity(BaseModel):
+    app_configured: bool
+    connected: bool
+    method: Literal["github_app", "read_key", "anonymous"]
+    login: str | None = None
+    avatar_url: str | None = None
+    verified_at: str | None = None
+    expires_at: float | None = None
+
+
 class RunHistoryEntry(Identifier):
     status: Literal["queued", "running", "completed", "paused", "cancelled", "failed"]
     stage: int

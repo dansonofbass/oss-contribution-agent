@@ -43,7 +43,9 @@ Autonomous coding and runtime publishing remain excluded. See final-verification
 - [ ] 6. Accessibility/performance, reproducible demo, real labeled evaluation,
       dependency/license audit and packaging polish.
 
-Hosted preparation is now tracked in ADR 0004; real hosted deployment remains pending.
+Hosted architecture is tracked in ADR 0004. Existing production frontend/backend
+are reachable; the ADR 0005 redesign awaits manual redeployment. Actual guest
+connectivity and remaining OAuth/inference checks are in ui-redesign-verification.md.
 Groq/Gemini inference remains disabled pending safe entitlement verification. No
 untrusted repository execution or GitHub publishing was introduced. The separately
 approved structured smoke returned zero cost but failed output validation; AI readiness

@@ -1,15 +1,10 @@
 "use client";
-import { ModelLab, GitHubAppConnection } from "./model-lab";
+import { ModelLab } from "./model-lab";
+import { GitHubAppConnection } from "./github-connection";
+import { PageHeading } from "./page-heading";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Check,
-  KeyRound,
-  Link2,
-  LockKeyhole,
-  RefreshCw,
-  Unplug,
-} from "lucide-react";
+import { Check, KeyRound, Link2, RefreshCw, Unplug } from "lucide-react";
 import { api, request } from "@/lib/api";
 import {
   record,
@@ -51,8 +46,23 @@ function ConnectionEditor({ status }: { status: ProviderStatus }) {
   const query = useQueryClient();
   const test = useMutation({
     mutationFn: () => api.test(provider),
+    onError: () => {
+      query.setQueryData(["models", provider], []);
+      if (provider === "openrouter")
+        query.setQueryData(["preferred-model"], null);
+    },
     onSuccess: (result) => {
       query.setQueryData(["models", provider], result.models);
+      if (
+        provider === "openrouter" &&
+        !result.models.some(
+          (m) =>
+            m.id === query.getQueryData(["preferred-model"]) &&
+            m.free_eligible &&
+            m.structured_output,
+        )
+      )
+        query.setQueryData(["preferred-model"], null);
       void query.invalidateQueries({ queryKey: ["providers"] });
       setNotice("Metadata endpoint reachable. No inference was performed.");
     },
@@ -62,8 +72,16 @@ function ConnectionEditor({ status }: { status: ProviderStatus }) {
     onSuccess: () => {
       void query.invalidateQueries({ queryKey: ["providers"] });
       query.removeQueries({ queryKey: ["models", provider] });
+      if (provider === "github")
+        void query.invalidateQueries({ queryKey: ["github-identity"] });
+      if (provider === "openrouter") {
+        query.setQueryData(["preferred-model"], null);
+        query.setQueryData(["model-lab-key-ready"], false);
+      }
       setNotice(
-        "Session credential removed. Remove the original environment variable to prevent reload on restart.",
+        status.storage === "encrypted-ttl"
+          ? "Session credential deleted. No key is stored in the browser."
+          : "Session credential removed. An environment-provided key may load again after a local server restart.",
       );
     },
   });
@@ -78,6 +96,12 @@ function ConnectionEditor({ status }: { status: ProviderStatus }) {
         body: JSON.stringify({ credential: input.current?.value ?? "" }),
       });
       setEditing(false);
+      if (provider === "github")
+        void query.invalidateQueries({ queryKey: ["github-identity"] });
+      if (provider === "openrouter") {
+        query.setQueryData(["model-lab-key-ready"], true);
+        query.setQueryData(["preferred-model"], null);
+      }
       setNotice(
         "Credential configured on the server. Test metadata to validate connectivity.",
       );
@@ -275,120 +299,137 @@ export function Connections() {
   );
   return (
     <div className="page-content settings-page">
-      <div className="page-heading">
+      <PageHeading
+        title="Settings"
+        description="Manage your GitHub connection, private API keys and optional AI analysis."
+      />
+      <div className="settings-grid">
+        <nav className="settings-nav" aria-label="Settings sections">
+          <a href="#github">GitHub account</a>
+          <a href="#keys">Connections</a>
+          <a href="#ai">Free models & consent</a>
+          <a href="#model-lab">Model Lab</a>
+        </nav>
         <div>
-          <p className="eyebrow">INSTALLATION SETTINGS</p>
-          <h1>Connections</h1>
-          <p>
-            Your credentials. Your private workspace. No shared author keys.
-          </p>
+          <GitHubAppConnection />
+          <section id="keys" className="settings-section">
+            <h2>API connections</h2>
+            <p>
+              Bring your own public-read and provider keys. No shared author
+              credentials.
+            </p>
+            <div className="notice privacy-note">
+              <KeyRound size={18} />
+              <p>
+                Local keys stay in backend memory or your environment. Hosted
+                BYOK keys are encrypted with a one-hour expiry. Saved keys are
+                never returned, cached in the browser, or added to a URL.
+                Disconnecting a session does not edit your environment file.
+              </p>
+            </div>
+            {providers.isPending && (
+              <Loading label="Loading connection metadata…" />
+            )}
+            {providers.error && (
+              <ErrorNotice
+                error={providers.error}
+                retry={() => void providers.refetch()}
+              />
+            )}
+            {providers.data && (
+              <div className="connections-list">
+                {[...providers.data]
+                  .sort(
+                    (a, b) =>
+                      ["github", "openrouter", "groq", "gemini"].indexOf(
+                        a.provider,
+                      ) -
+                      ["github", "openrouter", "groq", "gemini"].indexOf(
+                        b.provider,
+                      ),
+                  )
+                  .map((status) => (
+                    <ConnectionEditor key={status.provider} status={status} />
+                  ))}
+              </div>
+            )}
+          </section>
+          <section className="consent-section" id="ai">
+            <p className="eyebrow">EXPLICIT DATA CONSENT</p>
+            <h2>Optional online interpretation</h2>
+            <p>
+              Selected public evidence may be sent to a third-party provider.
+              Retention and training terms vary. Groq and Gemini inference
+              remain disabled until safe free-tier eligibility can be
+              established.
+            </p>
+            {settings.error && <ErrorNotice error={settings.error} />}
+            <label className="check-label">
+              <input
+                type="checkbox"
+                checked={
+                  consentDraft ??
+                  settings.data?.allow_online_public_code ??
+                  false
+                }
+                disabled={
+                  settings.isPending || !!settings.error || consent.isPending
+                }
+                onChange={(event) => {
+                  setConsentDraft(event.target.checked);
+                  consent.mutate(event.target.checked);
+                }}
+              />
+              Allow selected public evidence to leave this installation
+            </label>
+            <p className="field-hint">
+              Each investigation still requires its own opt-in. No paid
+              fallback, purchases or GitHub publishing are available.
+            </p>
+            {consent.error && <ErrorNotice error={consent.error} />}
+            <label className="model-selector">
+              Free structured-output model
+              <select
+                value={preferred.data ?? ""}
+                onChange={(event) =>
+                  query.setQueryData(
+                    ["preferred-model"],
+                    event.target.value || null,
+                  )
+                }
+                disabled={!freeModels.length}
+              >
+                <option value="">
+                  Verify and select automatically at execution
+                </option>
+                {freeModels.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="field-hint">
+              {freeModels.length
+                ? `${freeModels.length} zero-priced structured models in the tested catalog. Selection applies to the next investigation this session.`
+                : "Test the OpenRouter metadata connection to load a verified model catalog. No inference is performed by the test button."}
+            </p>
+            <div className="notice compact">
+              <p>
+                Free models may return empty or invalid structured output. Check
+                per-run usage and fallback caveats; metadata connectivity does
+                not verify inference.
+              </p>
+            </div>
+          </section>
+          <ModelLab />
+          {!providers.isPending && !providers.data && !providers.error && (
+            <EmptyState icon={KeyRound} title="No connection metadata">
+              <p>Start your backend to manage this installation.</p>
+            </EmptyState>
+          )}
         </div>
-        <span className="read-only-label">
-          <LockKeyhole size={13} />
-          FREE ONLY
-        </span>
       </div>
-      <div className="notice privacy-note">
-        <KeyRound size={18} />
-        <p>
-          Local keys stay in backend memory or your environment. Hosted BYOK
-          keys are encrypted with a one-hour expiry. Saved keys are never
-          returned, cached in the browser, or added to a URL. Disconnecting a
-          session does not edit your environment file.
-        </p>
-      </div>
-      {providers.isPending && <Loading label="Loading connection metadata…" />}
-      {providers.error && (
-        <ErrorNotice
-          error={providers.error}
-          retry={() => void providers.refetch()}
-        />
-      )}
-      {providers.data && (
-        <div className="connections-list">
-          {[...providers.data]
-            .sort(
-              (a, b) =>
-                ["github", "openrouter", "groq", "gemini"].indexOf(a.provider) -
-                ["github", "openrouter", "groq", "gemini"].indexOf(b.provider),
-            )
-            .map((status) => (
-              <ConnectionEditor key={status.provider} status={status} />
-            ))}
-        </div>
-      )}
-      <GitHubAppConnection />
-      <section className="consent-section">
-        <p className="eyebrow">EXPLICIT DATA CONSENT</p>
-        <h2>Optional online interpretation</h2>
-        <p>
-          Selected public evidence may be sent to a third-party provider.
-          Retention and training terms vary. Groq and Gemini inference remain
-          disabled until safe free-tier eligibility can be established.
-        </p>
-        {settings.error && <ErrorNotice error={settings.error} />}
-        <label className="check-label">
-          <input
-            type="checkbox"
-            checked={
-              consentDraft ?? settings.data?.allow_online_public_code ?? false
-            }
-            disabled={
-              settings.isPending || !!settings.error || consent.isPending
-            }
-            onChange={(event) => {
-              setConsentDraft(event.target.checked);
-              consent.mutate(event.target.checked);
-            }}
-          />
-          Allow selected public evidence to leave this installation
-        </label>
-        <p className="field-hint">
-          Each investigation still requires its own opt-in. No paid fallback,
-          purchases or GitHub publishing are available.
-        </p>
-        {consent.error && <ErrorNotice error={consent.error} />}
-        <label className="model-selector">
-          Free structured-output model
-          <select
-            value={preferred.data ?? ""}
-            onChange={(event) =>
-              query.setQueryData(
-                ["preferred-model"],
-                event.target.value || null,
-              )
-            }
-            disabled={!freeModels.length}
-          >
-            <option value="">
-              Verify and select automatically at execution
-            </option>
-            {freeModels.map((model) => (
-              <option key={model.id} value={model.id}>
-                {model.id}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="field-hint">
-          {freeModels.length
-            ? `${freeModels.length} zero-priced structured models in the tested catalog. Selection applies to the next investigation this session.`
-            : "Test the OpenRouter metadata connection to load a verified model catalog. No inference is performed by the test button."}
-        </p>
-        <div className="notice compact">
-          <p>
-            Free models may return empty or invalid structured output. Check
-            per-run usage and fallback caveats; metadata connectivity does not
-            verify inference.
-          </p>
-        </div>
-      </section>
-      <ModelLab />
-      {!providers.isPending && !providers.data && !providers.error && (
-        <EmptyState icon={KeyRound} title="No connection metadata">
-          <p>Start your backend to manage this installation.</p>
-        </EmptyState>
-      )}
     </div>
   );
 }

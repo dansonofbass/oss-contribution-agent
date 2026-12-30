@@ -1,5 +1,6 @@
 import asyncio
 import secrets
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
@@ -30,6 +31,7 @@ from oss_agent.model_lab import LabInput, run_lab
 from oss_agent.security import scrub
 from oss_agent.web_contracts import (
     CreatedRun,
+    GitHubIdentity,
     Identifier,
     ProfileEntry,
     ProviderStatus,
@@ -106,7 +108,9 @@ def create_app(
             timeout=6 if hosted else 15, transport=transport, trust_env=False
         ) as client:
             app.state.client = client
-            app.state.github_auth = GitHubAuthorization(config, client, credentials, hosted_state)
+            app.state.github_auth = GitHubAuthorization(
+                config, client, credentials, hosted_state, store
+            )
             worker = Worker(
                 InvestigationEngine(client, store, credentials, config, "local-installation")
             )
@@ -247,6 +251,25 @@ def create_app(
         code: str = Field(min_length=1, max_length=512)
         state: str = Field(min_length=1, max_length=256)
 
+    @app.get("/auth/github/status", response_model=GitHubIdentity)
+    def github_identity() -> dict[str, object]:
+        connected = credentials.get(owner(), ProviderName.GITHUB) is not None
+        identity = store.provider_state(owner(), "github_identity")
+        verified = (
+            connected
+            and bool(identity.get("login"))
+            and identity.get("expires_at", 0) > time.time()
+        )
+        return {
+            "app_configured": bool(config.github_app_enabled and config.github_app_client_id),
+            "connected": connected,
+            "method": "github_app" if verified else "read_key" if connected else "anonymous",
+            "login": identity.get("login") if verified else None,
+            "avatar_url": identity.get("avatar_url") if verified else None,
+            "verified_at": identity.get("verified_at") if verified else None,
+            "expires_at": identity.get("expires_at") if verified else None,
+        }
+
     @app.post("/auth/github/start")
     def github_start() -> dict[str, str]:
         return {"authorization_url": app.state.github_auth.start(owner())}
@@ -338,12 +361,16 @@ def create_app(
     def connect(provider: ProviderName, body: ConnectionInput) -> dict[str, str]:
         credentials.set(owner(), provider, body.credential)
         store.provider_state(owner(), provider.value, {})
-        return {"status": "configured", "storage": "session-memory"}
+        if provider == ProviderName.GITHUB:
+            store.provider_state(owner(), "github_identity", {})
+        return {"status": "configured", "storage": "encrypted-ttl" if hosted else "session-memory"}
 
     @app.delete("/connections/{provider}")
     def disconnect(provider: ProviderName) -> dict[str, str]:
         credentials.delete(owner(), provider)
         store.provider_state(owner(), provider.value, {})
+        if provider == ProviderName.GITHUB:
+            store.provider_state(owner(), "github_identity", {})
         return {"status": "disconnected"}
 
     @app.post("/connections/{provider}/test", response_model=ProviderTest)

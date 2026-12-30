@@ -8,6 +8,7 @@ import {
   numeric,
   record,
   text,
+  repositoryUrl,
   type Assessment,
   type Report,
 } from "@/lib/types";
@@ -85,9 +86,26 @@ export function IssueInspector({
         <h2 tabIndex={-1}>{a.title}</h2>
         <div className="inspector-meta">
           <Gate gate={a.gate} />
-          <SourceLink href={a.url}>Open on GitHub</SourceLink>
+          <span className="field-hint">Checked {dateLabel(a.checked_at)}</span>
         </div>
       </header>
+      <div className="inspector-actions">
+        <SourceLink href={a.url} className="button primary small">
+          Open Issue on GitHub
+        </SourceLink>
+        <SourceLink
+          href={repositoryUrl(a.repository) ?? ""}
+          className="button small"
+        >
+          Open Repository
+        </SourceLink>
+        <SourceLink
+          href={repositoryUrl(a.repository, true) ?? ""}
+          className="button small"
+        >
+          Fork on GitHub
+        </SourceLink>
+      </div>
       {mutation.error && <ErrorNotice error={mutation.error} />}
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList label="Issue investigation details">
@@ -126,10 +144,22 @@ export function IssueInspector({
               <div className="condition-list uncertain">
                 <h4>Residual uncertainty</h4>
                 <ul>
-                  {a.unknowns.map((item, index) => (
+                  {a.unknowns.slice(0, 2).map((item, index) => (
                     <li key={index}>{item}</li>
                   ))}
                 </ul>
+                {a.unknowns.length > 2 && (
+                  <details>
+                    <summary>
+                      {a.unknowns.length - 2} more coverage limitations
+                    </summary>
+                    <ul>
+                      {a.unknowns.slice(2).map((item, index) => (
+                        <li key={index}>{item}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </div>
             )}
             {!a.blockers.length && !a.approvals.length && (
@@ -146,14 +176,17 @@ export function IssueInspector({
               {a.fit_score == null ? "Unknown" : `${a.fit_score}/100`} -
               evidence coverage {Math.round((a.fit_coverage ?? 0) * 100)}%
             </p>
-            <ul className="simple-list">
-              {a.fit_factors?.map((factor, index) => (
-                <li key={index}>
-                  {String(factor.factor).replaceAll("_", " ")}:{" "}
-                  {String(factor.status)} - {String(factor.weight)}% weight
-                </li>
-              ))}
-            </ul>
+            <details className="evidence-technical">
+              <summary>Fit factors and evidence coverage</summary>
+              <ul className="simple-list">
+                {a.fit_factors?.map((factor, index) => (
+                  <li key={index}>
+                    {String(factor.factor).replaceAll("_", " ")}:{" "}
+                    {String(factor.status)} - {String(factor.weight)}% weight
+                  </li>
+                ))}
+              </ul>
+            </details>
             <p>Difficulty confidence: {a.difficulty_confidence ?? "unknown"}</p>
             {a.source_areas?.length ? (
               <ul className="simple-list">

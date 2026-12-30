@@ -103,6 +103,7 @@ class Assessment(BaseModel):
     gate: Literal["BLOCKED", "NEEDS_APPROVAL", "NEEDS_REVIEW", "CANDIDATE"] = "NEEDS_REVIEW"
     updated_at: str | None = None
     repository_language: str | None = None
+    labels: list[str] = Field(default_factory=list)
     blockers: list[str] = Field(default_factory=list)
     approvals: list[str] = Field(default_factory=list)
     unknowns: list[str] = Field(default_factory=list)

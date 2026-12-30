@@ -1,290 +1,272 @@
 "use client";
-import { useState } from "react";
-import { ArrowDown, ArrowUp, Bookmark } from "lucide-react";
+import { Fragment, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Bookmark, Check, AlertTriangle, ArrowUpRight } from "lucide-react";
+import { api } from "@/lib/api";
 import {
   dateLabel,
-  numeric,
-  record,
-  text,
+  gateLabels,
   safeSourceUrl,
   type Assessment,
   type Report,
 } from "@/lib/types";
-import { sortAssessments, type SortKey } from "@/lib/results";
-import { Gate } from "./ui";
+import {
+  filterAssessments,
+  sortAssessments,
+  type SortKey,
+  type ResultFilters,
+} from "@/lib/results";
+import { ErrorNotice, Gate } from "./ui";
 
 export function ResultsTable({
   assessments,
-  report,
   selected,
   onSelect,
   savedIds,
+  runId,
+  completed,
 }: {
   assessments: Assessment[];
   report?: Report;
   selected?: number;
   onSelect: (id: number) => void;
   savedIds: Set<number>;
+  runId?: string;
+  completed?: boolean;
 }) {
-  const [sort, setSort] = useState<SortKey>("gate");
-  const [descending, setDescending] = useState(false);
-  const [view, setView] = useState<"issues" | "repositories">("issues");
-  const ordered = sortAssessments(assessments, sort, descending);
-  const sorted = [
-    ...ordered.filter((a) => a.gate !== "BLOCKED"),
-    ...ordered.filter((a) => a.gate === "BLOCKED"),
+  const query = useQueryClient();
+  const [sort, setSort] = useState("fit");
+  const [filters, setFilters] = useState<ResultFilters>({
+    query: "",
+    gate: "",
+    language: "",
+    difficulty: "",
+  });
+  const bookmark = useMutation({
+    mutationFn: (id: number) =>
+      savedIds.has(id) ? api.unsaveIssue(id) : api.saveIssue(runId!, id),
+    onSuccess: () => query.invalidateQueries({ queryKey: ["saved"] }),
+  });
+  const visible = sortAssessments(
+    filterAssessments(assessments, filters),
+    sort as SortKey,
+    ["fit", "updated"].includes(sort),
+  );
+  const rows = [
+    ...visible.filter((a) => a.gate !== "BLOCKED"),
+    ...visible.filter((a) => a.gate === "BLOCKED"),
   ];
-  function column(label: string, key: SortKey, className = "") {
-    const active = sort === key;
-    return (
-      <th
-        scope="col"
-        className={className}
-        aria-sort={active ? (descending ? "descending" : "ascending") : "none"}
-      >
-        <button
-          onClick={() => {
-            setSort(key);
-            setDescending(active && !descending);
-          }}
-        >
-          {label}
-          {active &&
-            (descending ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
-        </button>
-      </th>
-    );
+  const languages = [
+    ...new Set(
+      assessments
+        .map((a) => a.repository_language)
+        .filter((s): s is string => !!s),
+    ),
+  ].sort();
+  function filter(key: keyof ResultFilters, value: string) {
+    setFilters((f) => ({ ...f, [key]: value }));
   }
-  const names = [...new Set(sorted.map((row) => row.repository))];
   return (
-    <div className="results-pane">
+    <section className="results-pane" aria-label="Issue results">
       <div className="results-toolbar">
-        <div className="view-switch" aria-label="Result view">
-          <button
-            className={view === "issues" ? "selected" : ""}
-            aria-pressed={view === "issues"}
-            onClick={() => setView("issues")}
+        <input
+          type="search"
+          aria-label="Search results"
+          placeholder="Filter by title, repository or skill"
+          value={filters.query}
+          onChange={(e) => filter("query", e.target.value)}
+        />
+        <label>
+          <span className="sr-only">Contribution status</span>
+          <select
+            aria-label="Contribution status"
+            value={filters.gate}
+            onChange={(e) => filter("gate", e.target.value)}
           >
-            Issues <span>{assessments.length}</span>
-          </button>
-          <button
-            className={view === "repositories" ? "selected" : ""}
-            aria-pressed={view === "repositories"}
-            onClick={() => setView("repositories")}
+            <option value="">All statuses</option>
+            {Object.entries(gateLabels).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className="sr-only">Result language</span>
+          <select
+            aria-label="Result language"
+            value={filters.language}
+            onChange={(e) => filter("language", e.target.value)}
           >
-            Repositories <span>{names.length}</span>
-          </button>
-        </div>
-        <span className="field-hint">Bounded results</span>
+            <option value="">All languages</option>
+            {languages.map((l) => (
+              <option key={l}>{l}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className="sr-only">Result difficulty</span>
+          <select
+            aria-label="Result difficulty"
+            value={filters.difficulty}
+            onChange={(e) => filter("difficulty", e.target.value)}
+          >
+            <option value="">Any difficulty</option>
+            <option value="3">3/10 or less</option>
+            <option value="5">5/10 or less</option>
+            <option value="unknown">Unknown only</option>
+          </select>
+        </label>
+        <label>
+          <span className="sr-only">Sort results</span>
+          <select
+            aria-label="Sort results"
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+          >
+            <option value="fit">Best evidenced fit</option>
+            <option value="updated">Recently updated</option>
+            <option value="difficulty">Lowest difficulty</option>
+            <option value="title">Issue title</option>
+            <option value="repository">Repository</option>
+            <option value="gate">Contribution status</option>
+          </select>
+        </label>
       </div>
-      {assessments.every((a) => a.gate === "BLOCKED") ? (
-        <p className="notice">
-          No shortlist passed the checked gates. Blocked observations are shown
-          separately below; try a different scope or profile.
-        </p>
-      ) : null}
-      {view === "issues" ? (
-        <div className="table-scroll">
-          <table className="results-table">
-            <caption className="sr-only">
-              Investigated issues. Select a title to inspect evidence. Sorting
-              changes display order only.
-            </caption>
-            <thead>
-              <tr>
-                {column("Issue", "title")}
-                {column("Gate", "gate")}
-                {column("Fit", "fit", "numeric-cell")}
-                {column("Effort", "difficulty", "numeric-cell")}
-                {column("Updated", "updated", "updated-column")}
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((row) => (
-                <tr
-                  key={row.issue_id}
-                  className={selected === row.issue_id ? "selected-row" : ""}
+      {bookmark.error && <ErrorNotice error={bookmark.error} />}
+      {rows.length ? (
+        <ul className="issue-list">
+          {rows.map((row, index) => (
+            <Fragment key={row.issue_id}>
+              {(index === 0 ||
+                (row.gate === "BLOCKED" &&
+                  rows[index - 1].gate !== "BLOCKED")) && (
+                <li className="result-group">
+                  {row.gate === "BLOCKED"
+                    ? "Blocked - excluded from the shortlist"
+                    : "For your review"}
+                  <span className="results-count">
+                    {index === 0
+                      ? `${rows.length} of ${assessments.length} shown`
+                      : "Confirmed blockers"}
+                  </span>
+                </li>
+              )}
+              <li
+                className={
+                  selected === row.issue_id
+                    ? "issue-row selected-row"
+                    : "issue-row"
+                }
+              >
+                <button
+                  className="icon-button"
+                  disabled={!completed || !runId || bookmark.isPending}
+                  aria-label={`${savedIds.has(row.issue_id) ? "Unsave" : "Save"} issue #${row.number} in ${row.repository}`}
+                  aria-pressed={savedIds.has(row.issue_id)}
+                  title={
+                    completed
+                      ? "Save this issue"
+                      : "Saving is available after the report completes"
+                  }
+                  onClick={() => bookmark.mutate(row.issue_id)}
                 >
-                  <td>
-                    <span className="repo-name">
-                      {row.repository}{" "}
-                      <span className="mono">#{row.number}</span>
-                      {savedIds.has(row.issue_id) && (
-                        <Bookmark size={12} aria-label="Saved" />
-                      )}
-                    </span>
-                    <button
-                      className="issue-title"
-                      id={`issue-${row.issue_id}`}
-                      onClick={() => onSelect(row.issue_id)}
-                      aria-pressed={selected === row.issue_id}
+                  {savedIds.has(row.issue_id) ? (
+                    <Check size={16} />
+                  ) : (
+                    <Bookmark size={16} />
+                  )}
+                </button>
+                <div>
+                  <div className="repo-name">
+                    {row.repository}
+                    <span>#{row.number}</span>
+                  </div>
+                  <button
+                    id={`issue-${row.issue_id}`}
+                    className="issue-title"
+                    aria-pressed={selected === row.issue_id}
+                    onClick={() => onSelect(row.issue_id)}
+                  >
+                    {row.title}
+                  </button>
+                  {row.problem && (
+                    <p className="issue-description">{row.problem}</p>
+                  )}
+                  <p className="issue-why">
+                    {row.skill_matches.length
+                      ? `Matches ${row.skill_matches.map((m) => m.skill).join(", ")}`
+                      : "Skill match not established from task evidence"}
+                  </p>
+                  {row.blockers.length > 0 || row.approvals.length > 0 ? (
+                    <p className="issue-warning">
+                      <AlertTriangle size={12} />
+                      {row.blockers[0] ?? row.approvals[0]}
+                    </p>
+                  ) : null}
+                  <div className="issue-bottom">
+                    <span>{row.repository_language ?? "Language unknown"}</span>
+                    {(row.labels ?? []).slice(0, 3).map((label) => (
+                      <span className="issue-label" key={label}>
+                        {label}
+                      </span>
+                    ))}
+                    <span>Updated {dateLabel(row.updated_at)}</span>
+                    <a
+                      href={safeSourceUrl(row.url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
                     >
-                      {row.title}
-                    </button>
-                    <span className="issue-summary">
-                      {row.problem?.slice(0, 180) ||
-                        "Review issue evidence for task scope."}
-                    </span>
-                    <span className="issue-summary">
-                      {row.skill_matches.length
-                        ? `Matches: ${row.skill_matches.map((m) => m.skill).join(", ")}`
-                        : "Task skill evidence incomplete"}{" "}
-                      Checked {dateLabel(row.checked_at)}
-                    </span>
-                    <span className="issue-actions">
-                      <a
-                        href={safeSourceUrl(row.url)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Open issue on GitHub
-                      </a>
-                      <a
-                        href={safeSourceUrl(
-                          `https://github.com/${row.repository}`,
-                        )}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Open repository
-                      </a>
-                    </span>
-                    <span className="issue-language">
-                      {row.repository_language ??
-                        text(
-                          report?.repositories.find(
-                            (repo) => record(repo).full_name === row.repository,
-                          )?.language,
-                        )}{" "}
-                      <span aria-hidden="true">·</span> repository language
-                    </span>
-                  </td>
-                  <td>
-                    {row.gate === "BLOCKED" ? (
-                      <span className="field-hint">Excluded</span>
-                    ) : null}
-                    <Gate gate={row.gate} />
-                  </td>
-                  <td className="numeric-cell mono">
-                    {row.fit_score == null
-                      ? "Unknown"
-                      : Math.round(row.fit_score)}
-                    <small>
+                      Open on GitHub{" "}
+                      <ArrowUpRight size={11} style={{ display: "inline" }} />
+                    </a>
+                  </div>
+                </div>
+                <div className="issue-row-meta">
+                  <Gate gate={row.gate} />
+                  <div>
+                    <span className="fit-number">
                       {row.fit_score == null
-                        ? "unknown"
-                        : `provisional - ${Math.round(row.fit_coverage * 100)}% coverage`}
-                    </small>
-                  </td>
-                  <td className="numeric-cell mono">
-                    {row.difficulty ?? "—"}
+                        ? "Fit unknown"
+                        : `Fit ${Math.round(row.fit_score)}/100`}
+                    </span>
+                    {row.fit_score !== null && (
+                      <small>
+                        provisional / {Math.round(row.fit_coverage * 100)}%
+                        coverage
+                      </small>
+                    )}
+                  </div>
+                  <div>
+                    {row.difficulty == null
+                      ? "Difficulty unknown"
+                      : `${row.difficulty}/10 difficulty`}
                     <small>
-                      {row.difficulty === null
-                        ? "unknown"
-                        : `/10 - ${row.difficulty_confidence ?? "low"}`}
+                      {row.difficulty_confidence ?? "unknown"} confidence
                     </small>
-                  </td>
-                  <td className="updated-column table-date">
-                    {dateLabel(row.updated_at)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </div>
+                </div>
+              </li>
+            </Fragment>
+          ))}
+        </ul>
       ) : (
-        <div className="table-scroll">
-          <table className="results-table">
-            <caption className="sr-only">
-              Examined repositories, sorted by repository name
-            </caption>
-            <thead>
-              <tr>
-                {column("Repository", "repository")}
-                <th scope="col">Language</th>
-                <th scope="col">Stars</th>
-                <th scope="col">Issues</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...names]
-                .sort((a, b) =>
-                  descending && sort === "repository"
-                    ? b.localeCompare(a)
-                    : a.localeCompare(b),
-                )
-                .map((name) => {
-                  const repository = record(
-                    report?.repositories.find(
-                      (repo) => record(repo).full_name === name,
-                    ),
-                  );
-                  const issue = assessments.find((a) => a.repository === name)!;
-                  return (
-                    <tr key={name}>
-                      <td>
-                        <button
-                          className="issue-title"
-                          id={`issue-${issue.issue_id}`}
-                          onClick={() => onSelect(issue.issue_id)}
-                        >
-                          {name}
-                        </button>
-                        <span className="issue-summary">
-                          {issue.problem?.slice(0, 180) ||
-                            "Review issue evidence for task scope."}
-                        </span>
-                        <span className="issue-summary">
-                          {issue.skill_matches.length
-                            ? `Matches: ${issue.skill_matches.map((m) => m.skill).join(", ")}`
-                            : "Task skill evidence incomplete"}{" "}
-                          Checked {dateLabel(issue.checked_at)}
-                        </span>
-                        <span className="issue-actions">
-                          <a
-                            href={safeSourceUrl(issue.url)}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Open issue on GitHub
-                          </a>
-                          <a
-                            href={safeSourceUrl(
-                              `https://github.com/${issue.repository}`,
-                            )}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Open repository
-                          </a>
-                        </span>
-                        <span className="issue-language">
-                          {text(record(repository.license).spdx_id)} license
-                        </span>
-                      </td>
-                      <td>{text(repository.language)}</td>
-                      <td className="mono">
-                        {numeric(
-                          repository.stargazers_count,
-                        )?.toLocaleString() ?? "Unknown"}
-                      </td>
-                      <td>
-                        {
-                          assessments.filter((a) => a.repository === name)
-                            .length
-                        }{" "}
-                        examined
-                      </td>
-                    </tr>
-                  );
-                })}
-            </tbody>
-          </table>
+        <div className="results-empty" role="status">
+          No issues match these result filters.{" "}
+          <button
+            className="text-button"
+            onClick={() =>
+              setFilters({ query: "", gate: "", language: "", difficulty: "" })
+            }
+          >
+            Clear result filters
+          </button>
         </div>
       )}
-      <p className="table-footnote">
-        Fit is a heuristic, effort is an estimate. Neither establishes
-        permission or availability.
+      <p className="results-summary">
+        Fit measures observed evidence, not acceptance. Promising never
+        guarantees availability. Unknown values remain unknown.
       </p>
-    </div>
+    </section>
   );
 }

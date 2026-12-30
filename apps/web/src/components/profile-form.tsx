@@ -3,56 +3,68 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, ChevronDown, Save, SlidersHorizontal } from "lucide-react";
+import { Search, Save, SlidersHorizontal } from "lucide-react";
 import { api } from "@/lib/api";
 import { defaultProfile, type Profile, type RunInput } from "@/lib/types";
+import { normalizedTags } from "@/lib/profile";
 import { TagInput } from "./tag-input";
 import { ErrorNotice } from "./ui";
 
-const commaFields = [
+const listFields = [
+  ["languages", "Programming languages", "Python, Go, TypeScript"],
+  ["frameworks", "Frameworks", "FastAPI, Django, React"],
+  ["skills", "Tools and technical skills", "Pytest, Docker, PostgreSQL"],
+  ["interests", "Areas of interest", "payments, infrastructure"],
   ["task_types", "Preferred task types", "bug fix, tests, docs"],
-  ["skills", "Skills", "Python, TypeScript, React"],
-  ["frameworks", "Frameworks", "Node.js, FastAPI"],
-  ["languages", "Languages", "Python, TypeScript"],
-  ["interests", "Topics / interests", "payments, blockchain"],
   ["repositories", "Repositories", "owner/repository"],
   ["organizations", "Organizations", "Organization names"],
   ["labels", "Required issue labels", "good first issue"],
   ["licenses", "Allowed licenses", "MIT, Apache-2.0"],
   [
     "preferred_countries",
-    "Preferred countries · advisory",
+    "Country preference - advisory",
     "No location inference",
   ],
 ] as const;
-const split = (value: string) =>
-  value
-    .split(",")
-    .map((v) => v.trim())
-    .filter(Boolean);
+type ListKey = (typeof listFields)[number][0];
 
 export function ProfileForm({ expanded = false }: { expanded?: boolean }) {
-  const [profile, setProfile] = useState<Profile>(defaultProfile);
-  const [fields, setFields] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      commaFields.map(([key]) => [key, defaultProfile[key].join(", ")]),
-    ),
-  );
-  const [budget, setBudget] = useState(160);
-  const [candidateLimit, setCandidateLimit] = useState(10);
-  const [sampleSize, setSampleSize] = useState(3);
-  const [useAI, setUseAI] = useState(false);
-  const [notice, setNotice] = useState("");
   const query = useQueryClient();
   const router = useRouter();
+  const [profile, setProfile] = useState<Profile>(
+    () => query.getQueryData<Profile>(["active-profile"]) ?? defaultProfile,
+  );
+  const [fields, setFields] = useState<Record<ListKey, string>>(
+    () =>
+      Object.fromEntries(
+        listFields.map(([key]) => [
+          key,
+          (query.getQueryData<Profile>(["active-profile"]) ?? defaultProfile)[
+            key
+          ].join(", "),
+        ]),
+      ) as Record<ListKey, string>,
+  );
+  const [budget, setBudget] = useState(160);
+  const [limit, setLimit] = useState(10);
+  const [sample, setSample] = useState(3);
+  const [useAI, setUseAI] = useState(false);
+  const [notice, setNotice] = useState("");
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings });
-  const filters = useQuery({ queryKey: ["profiles"], queryFn: api.profiles });
-  const model = query.getQueryData<string | null>(["preferred-model"]) ?? null;
+  const runtime = useQuery({
+    queryKey: ["runtime"],
+    queryFn: api.runtime,
+    retry: false,
+  });
+  const profiles = useQuery({ queryKey: ["profiles"], queryFn: api.profiles });
+  const maxBudget = runtime.data?.mode === "hosted" ? 180 : 500;
+  const maxSample = runtime.data?.mode === "hosted" ? 10 : 30;
   const save = useMutation({
     mutationFn: api.saveProfile,
-    onSuccess: () => {
+    onSuccess: (_result, value) => {
+      query.setQueryData(["active-profile"], value);
       void query.invalidateQueries({ queryKey: ["profiles"] });
-      setNotice("Profile saved to this installation.");
+      setNotice("Profile saved. It will be used when you return to Explore.");
     },
   });
   const start = useMutation({
@@ -63,108 +75,167 @@ export function ProfileForm({ expanded = false }: { expanded?: boolean }) {
     },
   });
   function update<K extends keyof Profile>(key: K, value: Profile[K]) {
-    setProfile((current) => ({ ...current, [key]: value }));
+    setProfile((p) => ({ ...p, [key]: value }));
   }
   function materialize(): Profile {
     const next = { ...profile };
-    for (const [key] of commaFields) next[key] = split(fields[key]);
+    for (const [key] of listFields) next[key] = normalizedTags(fields[key]);
+    next.proficiency = Object.fromEntries(
+      Object.entries(profile.proficiency).map(([key, value]) => [
+        normalizedTags(key)[0] ?? key,
+        value,
+      ]),
+    );
     return next;
+  }
+  function load(id: string) {
+    const entry = profiles.data?.find((p) => p.id === id);
+    if (!entry) return;
+    setProfile(entry.profile);
+    setFields(
+      Object.fromEntries(
+        listFields.map(([key]) => [key, entry.profile[key].join(", ")]),
+      ) as Record<ListKey, string>,
+    );
+    query.setQueryData(["active-profile"], entry.profile);
+    setNotice("Saved profile loaded.");
   }
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice("");
+    const next = materialize();
+    if (
+      (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
+      "save"
+    ) {
+      save.mutate(next);
+      return;
+    }
+    query.setQueryData(["active-profile"], next);
     const body: RunInput = {
+      profile: next,
       recheck_number: null,
-      profile: materialize(),
       request_budget: budget,
-      candidate_limit: candidateLimit,
+      candidate_limit: limit,
       repository_limit: 3,
       pages: 1,
       window_days: 90,
-      sample_size: sampleSize,
+      sample_size: sample,
       use_ai: useAI && !!settings.data?.allow_online_public_code,
       public_data_consent: useAI && !!settings.data?.allow_online_public_code,
-      model,
+      model: query.getQueryData<string | null>(["preferred-model"]) ?? null,
       max_llm_calls: 2,
       weights: [35, 25, 25, 15],
       fit_weights: [25, 25, 20, 15, 15],
     };
     start.mutate(body);
   }
+  function tags(key: ListKey) {
+    const row = listFields.find((r) => r[0] === key)!;
+    return (
+      <label key={key}>
+        {row[1]}
+        <TagInput
+          label={row[1]}
+          value={fields[key]}
+          placeholder={row[2]}
+          onChange={(value) => setFields((f) => ({ ...f, [key]: value }))}
+        />
+      </label>
+    );
+  }
+  const busy = start.isPending || save.isPending;
   return (
     <form className="profile-form" onSubmit={submit}>
       <div className="search-row">
         <div className="search-field">
-          <label htmlFor="search-request">
-            What would you like to investigate?
-          </label>
+          <label htmlFor="search-request">Keywords and interests</label>
           <input
             id="search-request"
+            aria-label="Keywords and interests"
             required
             maxLength={500}
             value={profile.request}
-            onChange={(event) => update("request", event.target.value)}
-            placeholder="A task, language or area of interest"
+            onChange={(e) => update("request", e.target.value)}
+            placeholder="e.g. small payment API fixes or test improvements"
           />
         </div>
         <button
-          className="button primary start-button"
-          disabled={start.isPending}
+          className="button primary"
+          name="action"
+          value={expanded ? "save" : "find"}
           type="submit"
+          disabled={busy}
         >
-          {start.isPending ? "Starting…" : "Investigate"}
-          <ArrowRight size={16} />
+          {expanded ? <Save size={15} /> : <Search size={15} />}
+          {expanded
+            ? save.isPending
+              ? "Saving..."
+              : "Save profile"
+            : start.isPending
+              ? "Starting search..."
+              : "Find Issues"}
         </button>
       </div>
+      {!expanded ? (
+        <div className="quick-filters">
+          {tags("languages")}
+          <label>
+            Maximum difficulty
+            <select
+              value={profile.max_difficulty}
+              onChange={(e) => update("max_difficulty", Number(e.target.value))}
+            >
+              {Array.from({ length: 10 }, (_, i) => (
+                <option key={i + 1} value={i + 1}>
+                  {i + 1}/10 or less
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Result limit
+            <select
+              value={limit}
+              onChange={(e) => setLimit(Number(e.target.value))}
+            >
+              {[3, 5, 10].map((v) => (
+                <option key={v} value={v}>
+                  Up to {v}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : null}
       <details className="profile-details" open={expanded || undefined}>
         <summary>
-          <SlidersHorizontal size={15} />
-          <span>Developer profile & advanced filters</span>
+          <SlidersHorizontal size={14} />
+          <span>Advanced filters and developer profile</span>
           <span className="filter-summary">
-            Target ≤ {profile.max_difficulty}/10{" "}
-            <span aria-hidden="true">·</span>{" "}
-            {profile.languages.join(", ") || profile.language}
+            {normalizedTags(fields.skills).length || "No"} skills specified
           </span>
-          <ChevronDown size={14} />
         </summary>
         <div className="profile-body">
           <div className="profile-actions">
             <div>
-              <h2>Your contribution brief</h2>
+              <h2>
+                {expanded ? "Your developer profile" : "Refine your search"}
+              </h2>
               <p>
-                Comma-separated values. Filters narrow discovery; evidence
-                determines eligibility.
+                Use comma-separated skills. Only evidence-backed matches count.
               </p>
             </div>
-            {!!filters.data?.length && (
+            {!!profiles.data?.length && (
               <label className="load-filter">
                 Load saved profile
-                <select
-                  defaultValue=""
-                  onChange={(event) => {
-                    const saved = filters.data?.find(
-                      (row) => row.id === event.target.value,
-                    );
-                    if (saved) {
-                      setProfile(saved.profile);
-                      setFields(
-                        Object.fromEntries(
-                          commaFields.map(([key]) => [
-                            key,
-                            saved.profile[key].join(", "),
-                          ]),
-                        ),
-                      );
-                      setNotice("Saved profile loaded.");
-                    }
-                  }}
-                >
+                <select defaultValue="" onChange={(e) => load(e.target.value)}>
                   <option value="" disabled>
                     Choose a saved profile
                   </option>
-                  {filters.data.map((row) => (
-                    <option key={row.id} value={row.id}>
-                      {row.profile.request} · {row.profile.languages.join(", ")}
+                  {profiles.data.map((p) => (
+                    <option value={p.id} key={p.id}>
+                      {p.profile.request}
                     </option>
                   ))}
                 </select>
@@ -172,20 +243,29 @@ export function ProfileForm({ expanded = false }: { expanded?: boolean }) {
             )}
           </div>
           <fieldset>
-            <legend>Skills & search scope</legend>
+            <legend>Skills and experience</legend>
             <div className="form-grid">
-              {commaFields.map(([key, label, placeholder]) => (
-                <label key={key}>
-                  {label}
-                  <TagInput
-                    value={fields[key]}
-                    placeholder={placeholder}
-                    onChange={(value) =>
-                      setFields((current) => ({ ...current, [key]: value }))
-                    }
-                  />
-                </label>
-              ))}
+              {expanded && tags("languages")}
+              {tags("frameworks")}
+              {tags("skills")}
+              {tags("interests")}
+              {tags("task_types")}
+              <label>
+                Professional experience
+                <select
+                  value={profile.experience}
+                  onChange={(e) =>
+                    update(
+                      "experience",
+                      e.target.value as Profile["experience"],
+                    )
+                  }
+                >
+                  <option value="newcomer">Beginner / newcomer</option>
+                  <option value="intermediate">Intermediate</option>
+                  <option value="experienced">Experienced</option>
+                </select>
+              </label>
               <label>
                 Years of experience - optional
                 <input
@@ -201,6 +281,93 @@ export function ProfileForm({ expanded = false }: { expanded?: boolean }) {
                   }
                 />
               </label>
+              {normalizedTags(fields.languages).map((language) => (
+                <label key={language}>
+                  {language} proficiency
+                  <select
+                    value={profile.proficiency[language] ?? ""}
+                    onChange={(e) =>
+                      update("proficiency", {
+                        ...profile.proficiency,
+                        [language]: e.target.value as
+                          "beginner" | "intermediate" | "advanced",
+                      })
+                    }
+                  >
+                    <option value="" disabled>
+                      Choose proficiency
+                    </option>
+                    <option value="beginner">Beginner</option>
+                    <option value="intermediate">Intermediate</option>
+                    <option value="advanced">Advanced</option>
+                  </select>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Repository scope and reputation</legend>
+            <div className="form-grid">
+              {tags("repositories")}
+              {tags("organizations")}
+              {tags("labels")}
+              {tags("licenses")}
+              <label>
+                Minimum repository stars
+                <input
+                  type="number"
+                  min={0}
+                  max={10000000}
+                  required
+                  value={profile.min_stars}
+                  onChange={(e) => update("min_stars", Number(e.target.value))}
+                />
+              </label>
+              <label>
+                Maximum stars - optional
+                <input
+                  type="number"
+                  min={profile.min_stars}
+                  max={10000000}
+                  value={profile.max_stars ?? ""}
+                  onChange={(e) =>
+                    update(
+                      "max_stars",
+                      e.target.value ? Number(e.target.value) : null,
+                    )
+                  }
+                />
+              </label>
+              <label>
+                Active since - optional
+                <input
+                  type="date"
+                  value={profile.updated_since ?? ""}
+                  onChange={(e) =>
+                    update("updated_since", e.target.value || null)
+                  }
+                />
+              </label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Effort and contribution preferences</legend>
+            <div className="form-grid">
+              {expanded && (
+                <label>
+                  Maximum difficulty
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    required
+                    value={profile.max_difficulty}
+                    onChange={(e) =>
+                      update("max_difficulty", Number(e.target.value))
+                    }
+                  />
+                </label>
+              )}
               <label>
                 Time budget in hours - optional
                 <input
@@ -228,130 +395,64 @@ export function ProfileForm({ expanded = false }: { expanded?: boolean }) {
                   }
                 >
                   <option value="review">Review repository policy</option>
-                  <option value="manual">Manual contribution</option>
+                  <option value="manual">Manual contributions</option>
                   <option value="allowed_only">
-                    Require explicit AI permission
+                    Explicit AI permission only
                   </option>
                 </select>
               </label>
-              {split(fields.languages)
-                .slice(0, 10)
-                .map((language) => (
-                  <label key={language}>
-                    {language} proficiency
-                    <select
-                      value={profile.proficiency[language] ?? ""}
-                      onChange={(e) =>
-                        update("proficiency", {
-                          ...profile.proficiency,
-                          [language]: e.target.value as
-                            "beginner" | "intermediate" | "advanced",
-                        })
-                      }
-                    >
-                      <option value="" disabled>
-                        Choose proficiency
+              {expanded && (
+                <label>
+                  Result limit
+                  <select
+                    value={limit}
+                    onChange={(e) => setLimit(Number(e.target.value))}
+                  >
+                    {[3, 5, 10].map((v) => (
+                      <option key={v} value={v}>
+                        Up to {v}
                       </option>
-                      <option value="beginner">Beginner</option>
-                      <option value="intermediate">Intermediate</option>
-                      <option value="advanced">Advanced</option>
-                    </select>
-                  </label>
-                ))}
-              <label>
-                Experience
-                <select
-                  value={profile.experience}
-                  onChange={(event) =>
-                    update(
-                      "experience",
-                      event.target.value as Profile["experience"],
-                    )
-                  }
-                >
-                  <option value="newcomer">Newcomer</option>
-                  <option value="intermediate">Intermediate</option>
-                  <option value="experienced">Experienced</option>
-                </select>
-              </label>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
+            <div className="checkbox-grid" style={{ marginTop: 16 }}>
+              {(
+                [
+                  ["allow_forks", "Include forked repositories"],
+                  ["allow_cla", "Consider repositories requiring a CLA"],
+                  ["allow_dco", "Consider repositories requiring DCO sign-off"],
+                  ["require_tests", "Require a discoverable test location"],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className="check-label">
+                  <input
+                    type="checkbox"
+                    checked={profile[key]}
+                    onChange={(e) => update(key, e.target.checked)}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <p className="field-hint" style={{ marginTop: 10 }}>
+              Considering an agreement never signs it or grants maintainer
+              approval.
+            </p>
           </fieldset>
-          <fieldset>
-            <legend>Activity & effort</legend>
+          <details className="form-section" style={{ marginTop: 20 }}>
+            <summary>Read budgets and additional preferences</summary>
             <div className="form-grid">
-              <label>
-                Target difficulty · out of 10
-                <input
-                  type="number"
-                  min={1}
-                  max={10}
-                  required
-                  value={profile.max_difficulty}
-                  onChange={(event) =>
-                    update("max_difficulty", Number(event.target.value))
-                  }
-                />
-              </label>
-              <label>
-                Minimum repository stars
-                <input
-                  type="number"
-                  min={0}
-                  max={10000000}
-                  required
-                  value={profile.min_stars}
-                  onChange={(event) =>
-                    update("min_stars", Number(event.target.value))
-                  }
-                />
-              </label>
-              <label>
-                Maximum stars · optional
-                <input
-                  type="number"
-                  min={profile.min_stars}
-                  max={10000000}
-                  value={profile.max_stars ?? ""}
-                  onChange={(event) =>
-                    update(
-                      "max_stars",
-                      event.target.value ? Number(event.target.value) : null,
-                    )
-                  }
-                />
-              </label>
-              <label>
-                Updated since · optional
-                <input
-                  type="date"
-                  value={profile.updated_since ?? ""}
-                  onChange={(event) =>
-                    update("updated_since", event.target.value || null)
-                  }
-                />
-              </label>
-              <label>
-                Candidate investigation limit
-                <input
-                  type="number"
-                  min={1}
-                  max={10}
-                  required
-                  value={candidateLimit}
-                  onChange={(event) =>
-                    setCandidateLimit(Number(event.target.value))
-                  }
-                />
-              </label>
               <label>
                 GitHub read budget
                 <input
                   type="number"
                   min={5}
-                  max={500}
-                  required
+                  max={maxBudget}
                   value={budget}
-                  onChange={(event) => setBudget(Number(event.target.value))}
+                  required
+                  onChange={(e) => setBudget(Number(e.target.value))}
                 />
               </label>
               <label>
@@ -359,94 +460,69 @@ export function ProfileForm({ expanded = false }: { expanded?: boolean }) {
                 <input
                   type="number"
                   min={1}
-                  max={30}
+                  max={maxSample}
+                  value={sample}
                   required
-                  value={sampleSize}
-                  onChange={(event) =>
-                    setSampleSize(Number(event.target.value))
-                  }
+                  onChange={(e) => setSample(Number(e.target.value))}
                 />
               </label>
+              {tags("preferred_countries")}
             </div>
             <p className="field-hint">
-              One search page per query; 90-day community window. Unknown
-              difficulty stays unknown. A target is not a verified effort
-              estimate.
+              One search page per query, a 90-day sample window. Hosted limits
+              are enforced on the server.
             </p>
-          </fieldset>
-          <fieldset>
-            <legend>Contribution constraints</legend>
-            <div className="checkbox-grid">
-              {(
-                [
-                  ["allow_forks", "Include forks"],
-                  ["allow_cla", "Consider repositories requiring a CLA"],
-                  ["allow_dco", "Consider repositories requiring DCO sign-off"],
-                  ["require_tests", "Require a discoverable test location"],
-                ] as const
-              ).map(([key, label]) => (
-                <label className="check-label" key={key}>
-                  <input
-                    type="checkbox"
-                    checked={profile[key]}
-                    onChange={(event) => update(key, event.target.checked)}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-            <p className="field-hint">
-              Considering a CLA or DCO does not sign an agreement, make a claim,
-              or grant approval.
-            </p>
-          </fieldset>
+          </details>
           <div className="ai-consent">
             <label className="check-label">
               <input
                 type="checkbox"
                 disabled={!settings.data?.allow_online_public_code}
                 checked={useAI && !!settings.data?.allow_online_public_code}
-                onChange={(event) => setUseAI(event.target.checked)}
+                onChange={(e) => setUseAI(e.target.checked)}
               />
-              I consent to optional free-model analysis of selected public
-              evidence for this run.
+              Use optional verified-free AI to interpret selected public
+              evidence for this search
             </label>
             <p className="field-hint">
               {settings.data?.allow_online_public_code ? (
-                "Only a catalog-verified zero-priced model is eligible. Structured generation may fail; deterministic evidence remains available."
+                "No paid fallback. The search still works if AI fails."
               ) : (
                 <>
-                  Online public-data analysis is off. Enable installation
-                  consent in <Link href="/settings">Connections</Link> first.
+                  AI is off. Manage public-data consent in{" "}
+                  <Link href="/settings#ai">Settings</Link>.
                 </>
               )}
             </p>
           </div>
-          <div className="form-footer">
+          <div className="form-actions">
             <button
-              type="button"
               className="button"
-              disabled={save.isPending}
-              onClick={(event) => {
-                if (event.currentTarget.form?.reportValidity())
-                  save.mutate(materialize());
-              }}
+              name="action"
+              value={expanded ? "find" : "save"}
+              type="submit"
+              disabled={busy}
             >
-              <Save size={15} />
-              {save.isPending ? "Saving…" : "Save profile"}
+              {expanded ? <Search size={14} /> : <Save size={14} />}
+              {expanded
+                ? start.isPending
+                  ? "Starting search..."
+                  : "Find Issues"
+                : save.isPending
+                  ? "Saving..."
+                  : "Save profile"}
             </button>
-            <span className="field-hint">
-              Local filters only. No GitHub write actions.
-            </span>
+            <span>No GitHub write actions.</span>
           </div>
         </div>
       </details>
-      {start.error && <ErrorNotice error={start.error} />}{" "}
-      {save.error && <ErrorNotice error={save.error} />}
       {notice && (
-        <p className="inline-status" role="status">
+        <p className="inline-status profile-notice" role="status">
           {notice}
         </p>
+      )}
+      {(start.error || save.error || profiles.error) && (
+        <ErrorNotice error={start.error || save.error || profiles.error} />
       )}
     </form>
   );

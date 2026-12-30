@@ -1,6 +1,15 @@
 # Investigation workspace design contract
 
-## Milestone 3 implementation decisions (before frontend code)
+## Current redesign
+
+The compact five-route header, neutral blue-gray palette, dense result rows and
+responsive inspector supersede the original sidebar treatment below. See
+[ADR 0005](adr/0005-compact-workspace-and-verified-identity.md) and the
+[redesign verification report](ui-redesign-verification.md). Screens use real API
+data; test screenshots are explicitly synthetic. Native controls and Radix tabs
+retain keyboard semantics. Both modes share hierarchy, spacing and focus styles.
+
+## Historical Milestone 3 decisions (superseded visual treatment)
 
 UI working name: Fieldwork, an editorial investigation desk. Keep the existing warm
 paper/ink tokens with a restrained forest-green accent. Sidebar 208px; workspace

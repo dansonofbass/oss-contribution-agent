@@ -111,3 +111,25 @@ those capabilities. Current SSRF/path/symlink tests cover read adapters only. Li
 connectivity/missing-key results are documented separately. The worker pauses on
 429 and rate-limit 403 with reported reset/Retry-After. Other 403 responses remain
 unavailable evidence or a safe pause.
+
+
+## UI redesign additions (2026-12-30)
+
+The earlier local-only sections describe the original milestone. Hosted isolation,
+bridge/session cookies and encrypted one-hour BYOK storage remain governed by ADR
+0004. ADR 0005 adds an owner-scoped public GitHub identity endpoint with expiry and
+PAT-replacement/disconnect invalidation. Only GitHub /user supplies identity; avatar
+URLs must be HTTPS avatars.githubusercontent.com/u/{verified ID}. The browser CSP
+permits that image host, without expanding script or backend destinations. Browser
+image requests reveal the viewer IP to GitHub; avatars carry no API credentials.
+
+Runtime session bootstrap precedes parallel page queries. A 401 discards private
+cached data and prompts a new session, without retrying mutations automatically.
+No API keys enter query/mutation caches, localStorage, sessionStorage or responses.
+Theme storage is the sole intentional browser persistence. Current-profile state
+is in memory; saved profiles and reports remain owned server records.
+
+Model Lab requires a newly entered key, verified free model and explicit intent.
+Metadata success does not prove inference, account entitlement or response validity.
+Real production login and newly keyed inference require owner action; synthetic
+browser tests do not establish those external results.

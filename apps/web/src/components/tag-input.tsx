@@ -3,10 +3,12 @@ export function TagInput({
   value,
   onChange,
   placeholder,
+  label,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
+  label: string;
 }) {
   const tags = value
     .split(",")
@@ -15,6 +17,7 @@ export function TagInput({
   return (
     <span className="tag-input">
       <input
+        aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}

@@ -1,5 +1,39 @@
 import type { Assessment } from "./types";
 
+export interface ResultFilters {
+  query: string;
+  gate: string;
+  language: string;
+  difficulty: string;
+}
+export function filterAssessments(
+  rows: Assessment[],
+  filters: ResultFilters,
+): Assessment[] {
+  const q = filters.query.trim().toLowerCase();
+  return rows.filter(
+    (row) =>
+      (!q ||
+        [
+          row.repository,
+          row.title,
+          row.problem,
+          ...(row.labels ?? []),
+          ...row.skill_matches.map((s) => s.skill),
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(q)) &&
+      (!filters.gate || row.gate === filters.gate) &&
+      (!filters.language || row.repository_language === filters.language) &&
+      (!filters.difficulty ||
+        (filters.difficulty === "unknown"
+          ? row.difficulty === null
+          : row.difficulty !== null &&
+            row.difficulty <= Number(filters.difficulty))),
+  );
+}
+
 export type SortKey =
   "title" | "repository" | "gate" | "fit" | "difficulty" | "updated";
 const gates = { CANDIDATE: 0, NEEDS_APPROVAL: 1, NEEDS_REVIEW: 2, BLOCKED: 3 };

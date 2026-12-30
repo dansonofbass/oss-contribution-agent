@@ -64,14 +64,16 @@ export function Gate({ gate }: { gate: Assessment["gate"] }) {
 export function SourceLink({
   href,
   children,
+  className,
 }: {
   href: string;
   children: React.ReactNode;
+  className?: string;
 }) {
   const safe = safeSourceUrl(href);
   return safe ? (
     <a
-      className="source-link"
+      className={className ?? "source-link"}
       href={safe}
       target="_blank"
       rel="noopener noreferrer"

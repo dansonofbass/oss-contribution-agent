@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 import httpx
 from pydantic import SecretStr
 
+from oss_agent.adapters.journal import Journal, now
 from oss_agent.config import Settings
 from oss_agent.domain import CredentialStore, ProviderName
 from oss_agent.errors import AdapterError
@@ -24,9 +25,11 @@ class GitHubAuthorization:
         client: httpx.AsyncClient,
         credentials: CredentialStore,
         state: HostedState | None = None,
+        journal: Journal | None = None,
     ) -> None:
         self.config, self.client, self.credentials, self.state = config, client, credentials, state
         self.pending: dict[str, tuple[dict[str, Any], float]] = {}
+        self.journal = journal or (state.journal if state else None)
 
     def enabled(self) -> None:
         if not self.config.github_app_enabled or not self.config.github_app_client_id:
@@ -107,6 +110,33 @@ class GitHubAuthorization:
         if not isinstance(user.get("id"), int) or not isinstance(user.get("login"), str):
             raise AdapterError("identity_verification_failed")
         self.credentials.set(owner, ProviderName.GITHUB, SecretStr(token))
+        if self.journal:
+            # Public identity comes only from GitHub /user, never browser input.
+            avatar = user.get("avatar_url")
+            from urllib.parse import urlparse
+
+            url = urlparse(avatar) if isinstance(avatar, str) else None
+            safe_avatar = (
+                avatar
+                if url
+                and url.scheme == "https"
+                and url.hostname == "avatars.githubusercontent.com"
+                and not url.username
+                and not url.password
+                and url.path == f"/u/{user['id']}"
+                else None
+            )
+            self.journal.provider_state(
+                owner,
+                "github_identity",
+                {
+                    "login": user["login"],
+                    "avatar_url": safe_avatar,
+                    "verified_at": now(),
+                    "expires_at": time.time()
+                    + min(3600, max(1, int(data.get("expires_in", 3600)))),
+                },
+            )
         # Access expires in the vault after one hour. Reauthorize rather than keeping
         # refresh tokens indefinitely; a browser can never supply a trusted identity.
         return {"status": "connected", "reauthorize_after_seconds": 3600}
@@ -189,3 +219,5 @@ class GitHubAuthorization:
             self.state.delete("oauth", owner, owner)
         self.pending.pop(owner, None)
         self.credentials.delete(owner, ProviderName.GITHUB)
+        if self.journal:
+            self.journal.provider_state(owner, "github_identity", {})
